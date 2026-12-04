@@ -15,8 +15,21 @@ qint64 orDefault(qint64 value, qint64 fallback) {
     return value != 0 ? value : fallback;
 }
 
+// qwen4exp's sparse-attention indexer scratch, per context token: 8 bytes for each micro-batch row
+// plus a fixed part. Measured on Qwen4-35B-A3B (-fa on, -lm none): ctx x ub from 64K x 512 to
+// 1M x 2048 fits ctx * (8 * ub + 583) within 0.3 %; the generic 6 bytes/cell left 1M x 2048 4.5 GiB
+// short (OOM). Other indexer models keep the generic estimate, which their goldens were recorded with.
+constexpr qint64 QWEN4_INDEXER_BYTES_PER_CELL = 8;
+constexpr qint64 QWEN4_INDEXER_BYTES_PER_TOKEN = 640;
+
 qint64 indexerScoreBytes(const ModelLayout &layout, qint64 microBatch, qint64 contextSize) {
-    return layout.hasIndexer ? microBatch * contextSize * BYTES_PER_LOGIT : 0;
+    if (!layout.hasIndexer) {
+        return 0;
+    }
+    if (layout.arch == QLatin1String("qwen4exp")) {
+        return contextSize * (microBatch * QWEN4_INDEXER_BYTES_PER_CELL + QWEN4_INDEXER_BYTES_PER_TOKEN);
+    }
+    return microBatch * contextSize * BYTES_PER_LOGIT;
 }
 
 } // namespace

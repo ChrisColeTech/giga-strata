@@ -18,6 +18,8 @@ public:
     QString hotDirectory() const;
     QString modelsDirectory() const;
     QString thirdPartyDirectory() const;
+    // Serve run logs (RunLogFile), beside the build scripts' logs.
+    QString runLogDirectory() const;
 
 private:
     QString m_projectRoot;

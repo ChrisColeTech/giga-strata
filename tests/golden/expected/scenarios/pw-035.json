@@ -53,7 +53,7 @@
  ],
  "report": [
   "Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk",
-  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-25, base 2.4 GiB + experts of 26 layer(s) 24.2 GiB / 29.5 GiB usable (compute buffer ~0.3 GiB reserved)",
+  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-25, base 2.4 GiB + experts of 26 layer(s) 24.2 GiB / 29.5 GiB usable (compute buffer ~0.4 GiB reserved)",
   "CUDA1 NVIDIA GeForce RTX 5090: layers 26-47, base 2.5 GiB + experts of 22 layer(s) 22.6 GiB / 25.6 GiB usable (compute buffer ~0.9 GiB reserved)",
   "Experts: 100% in VRAM, 0 layer(s) / 27.1 GiB in RAM",
   "RAM: 27.1 GiB needed, 180.0 GiB free -> loaded into RAM up front (no SSD streaming)"
@@ -112,7 +112,7 @@
   "[VISION] Image input with N:\\PolyStrata-data\\models\\glm-3.0BIT\\mmproj-model-bf16.gguf\n",
   "[PLANNER] Reading model layout and measuring free VRAM / RAM...\n",
   "[PLANNER] Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk\n",
-  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-25, base 2.4 GiB + experts of 26 layer(s) 24.2 GiB / 29.5 GiB usable (compute buffer ~0.3 GiB reserved)\n",
+  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-25, base 2.4 GiB + experts of 26 layer(s) 24.2 GiB / 29.5 GiB usable (compute buffer ~0.4 GiB reserved)\n",
   "[PLANNER] CUDA1 NVIDIA GeForce RTX 5090: layers 26-47, base 2.5 GiB + experts of 22 layer(s) 22.6 GiB / 25.6 GiB usable (compute buffer ~0.9 GiB reserved)\n",
   "[PLANNER] Experts: 100% in VRAM, 0 layer(s) / 27.1 GiB in RAM\n",
   "[PLANNER] RAM: 27.1 GiB needed, 180.0 GiB free -> loaded into RAM up front (no SSD streaming)\n",

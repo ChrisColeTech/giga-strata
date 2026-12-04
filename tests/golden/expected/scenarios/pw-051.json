@@ -61,7 +61,7 @@
  ],
  "report": [
   "Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk",
-  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-28, base 2.3 GiB + experts of 28 layer(s) 26.3 GiB / 28.8 GiB usable (compute buffer ~1.0 GiB reserved)",
+  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-28, base 2.3 GiB + experts of 28 layer(s) 26.3 GiB / 28.8 GiB usable (compute buffer ~1.1 GiB reserved)",
   "CUDA1 NVIDIA GeForce RTX 5090: layers 29-47, base 2.0 GiB + experts of 17 layer(s) 17.6 GiB / 19.6 GiB usable (compute buffer ~3.8 GiB reserved)",
   "Cost-aware placement: predicted 0.0 ms/token on cold experts and round trips (whole-layer plan 2.8), 29.7 GiB/s RAM, 0.29 ms per layer with cold experts",
   "Per-expert placement: 0 layers in moe_usage\\hot\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-48a6c25872e2.moe-hot.txt (0 split), 0.0 GiB of hot experts; expected VRAM hit rate 0% (on the profile itself)",
@@ -135,7 +135,7 @@
   "[PLANNER] Reading model layout and measuring free VRAM / RAM...\n",
   "[MOE] Recorded usage: 80,000 generated + 200,000 prompt tokens in moe_usage\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S.usage.json\n",
   "[PLANNER] Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk\n",
-  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-28, base 2.3 GiB + experts of 28 layer(s) 26.3 GiB / 28.8 GiB usable (compute buffer ~1.0 GiB reserved)\n",
+  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-28, base 2.3 GiB + experts of 28 layer(s) 26.3 GiB / 28.8 GiB usable (compute buffer ~1.1 GiB reserved)\n",
   "[PLANNER] CUDA1 NVIDIA GeForce RTX 5090: layers 29-47, base 2.0 GiB + experts of 17 layer(s) 17.6 GiB / 19.6 GiB usable (compute buffer ~3.8 GiB reserved)\n",
   "[PLANNER] Cost-aware placement: predicted 0.0 ms/token on cold experts and round trips (whole-layer plan 2.8), 29.7 GiB/s RAM, 0.29 ms per layer with cold experts\n",
   "[PLANNER] Per-expert placement: 0 layers in moe_usage\\hot\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-48a6c25872e2.moe-hot.txt (0 split), 0.0 GiB of hot experts; expected VRAM hit rate 0% (on the profile itself)\n",

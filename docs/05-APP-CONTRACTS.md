@@ -107,6 +107,16 @@ env (`UsageEnv::prepare`), `ServerEnv::build`, `CommandBuilder::build`, `QProces
 merged output into `LogParser` and `LogModel`. `TrayHost.isServing/hasFailed/statusText`
 follow `state`.
 
+Run log file: every `serve()` writes `RunLogFile` (`src/core/launch/run_log_file.h`) to
+`<project root>\logs\server-run-YYYYMMDD-HHMMSS.log` (`Paths::runLogDirectory()`, the folder
+beside `launcher_settings.json`; a `-N` suffix when two runs share a second). It holds a
+`Run started <time> for <model>` line, every launcher/planner line the drawer gets (including
+`[LAUNCHER] Executing command: ...`), the server's merged output raw as read (before
+`LogParser`), the exit-code lines, and a last line saying how the run ended (`Stopped.`,
+`Failed: <reason>`, `Stopped before the server started.`, ...). Flushed per write. The drawer
+gets `[LAUNCHER] Log file: <path>` at the start of the run. Only the newest 20
+`server-run-*.log` files are kept; nothing else in `logs\` (the build scripts' logs) is touched.
+
 ## 5. LogModel — the log drawer
 
 A `QAbstractListModel` singleton. Roles: `text`, `kind` (`server`, `planner`, `launcher`,

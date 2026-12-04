@@ -58,7 +58,7 @@
  "report": [
   "Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk",
   "Micro-batch: auto -> 512 (frees VRAM for experts; prompts read a bit slower)",
-  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-24, base 2.0 GiB + experts of 25 layer(s) 23.1 GiB / 26.9 GiB usable (compute buffer ~0.3 GiB reserved)",
+  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-24, base 2.0 GiB + experts of 25 layer(s) 23.1 GiB / 26.8 GiB usable (compute buffer ~0.3 GiB reserved)",
   "CUDA1 NVIDIA GeForce RTX 5090: layers 25-47, base 2.3 GiB + experts of 22 layer(s) 22.6 GiB / 25.3 GiB usable (compute buffer ~0.9 GiB reserved)",
   "Cost-aware placement: predicted 0.0 ms/token on cold experts and round trips (whole-layer plan 1.0), 29.7 GiB/s RAM, 0.29 ms per layer with cold experts",
   "Per-expert placement: 0 layers in moe_usage\\hot\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-efe938b6bf5a.moe-hot.txt (0 split), 0.0 GiB of hot experts; expected VRAM hit rate 0% (on the profile itself)",
@@ -122,7 +122,7 @@
   "[MOE] Recorded usage: 80,000 generated + 200,000 prompt tokens in moe_usage\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S.usage.json\n",
   "[PLANNER] Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk\n",
   "[PLANNER] Micro-batch: auto -> 512 (frees VRAM for experts; prompts read a bit slower)\n",
-  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-24, base 2.0 GiB + experts of 25 layer(s) 23.1 GiB / 26.9 GiB usable (compute buffer ~0.3 GiB reserved)\n",
+  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-24, base 2.0 GiB + experts of 25 layer(s) 23.1 GiB / 26.8 GiB usable (compute buffer ~0.3 GiB reserved)\n",
   "[PLANNER] CUDA1 NVIDIA GeForce RTX 5090: layers 25-47, base 2.3 GiB + experts of 22 layer(s) 22.6 GiB / 25.3 GiB usable (compute buffer ~0.9 GiB reserved)\n",
   "[PLANNER] Cost-aware placement: predicted 0.0 ms/token on cold experts and round trips (whole-layer plan 1.0), 29.7 GiB/s RAM, 0.29 ms per layer with cold experts\n",
   "[PLANNER] Per-expert placement: 0 layers in moe_usage\\hot\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-efe938b6bf5a.moe-hot.txt (0 split), 0.0 GiB of hot experts; expected VRAM hit rate 0% (on the profile itself)\n",

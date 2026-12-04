@@ -4,7 +4,8 @@ import GigaStrata.App
 
 // One model's Model config window (04 sections 4 and 7.3), a work surface titled with the model's
 // name: an info line over the model's property grid (memory bars, MAIN, EXPERT USAGE, ADVANCED)
-// and its footer with Save. No Cancel: the X and Escape close it, and closing commits nothing.
+// and its footer with Save, which saves and closes it (a failed save keeps it open). No Cancel:
+// the X and Escape close it, and closing commits nothing.
 ChildWindow {
     id: root
 
@@ -59,7 +60,11 @@ ChildWindow {
             commitToolTip: qsTr("Saves these parameters to the model's config file.")
             Layout.fillWidth: true
             Layout.fillHeight: true
-            onCommitRequested: PlannerRunner.save()
+            onCommitRequested: {
+                if (PlannerRunner.save()) {
+                    root.close()
+                }
+            }
         }
     }
 }

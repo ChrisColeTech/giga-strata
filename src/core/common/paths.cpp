@@ -39,6 +39,10 @@ QString Paths::modelsDirectory() const {
     return joined(m_projectRoot, QStringLiteral("models"));
 }
 
+QString Paths::runLogDirectory() const {
+    return joined(m_projectRoot, QStringLiteral("logs"));
+}
+
 QString Paths::thirdPartyDirectory() const {
     return joined(m_projectRoot, QStringLiteral("third_party"));
 }

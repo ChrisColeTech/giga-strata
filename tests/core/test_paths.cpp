@@ -16,6 +16,7 @@ private slots:
         QCOMPARE(paths.usageDirectory(), QStringLiteral("D:\\Projects\\giga-strata\\moe_usage"));
         QCOMPARE(paths.hotDirectory(), QStringLiteral("D:\\Projects\\giga-strata\\moe_usage\\hot"));
         QCOMPARE(paths.modelsDirectory(), QStringLiteral("D:\\Projects\\giga-strata\\models"));
+        QCOMPARE(paths.runLogDirectory(), QStringLiteral("D:\\Projects\\giga-strata\\logs"));
     }
 
     void findsRootAboveBuildFolder() {

@@ -95,7 +95,8 @@ A child window with the family frame, titled with the model's name.
   empty headroom field uses the Settings value), Expert usage (record,
   per-expert placement with the recorded token count), Advanced (margin, micro-batch, SSD
   streaming, flash attention, extra args), with Restore defaults at the end of Advanced.
-- A footer: Saved or Unsaved changes, Discard (back to the saved config file) and Save. No
+- A footer: Saved or Unsaved changes, Discard (back to the saved config file) and Save, which
+  saves and closes the window (a failed save keeps it open). No
   Cancel (the X and Escape close).
 
 ## 5. Serving screen

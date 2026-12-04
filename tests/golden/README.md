@@ -8,7 +8,7 @@
 Inputs (`fixtures/`) and expected outputs (`expected/`) for the C++ golden tests, captured from the real Python
 reference (`scripts/strata_planner.py`, `scripts/moe_hot.py`, `scripts/llama_launcher.py`) with its I/O
 intercepted. Spec: `docs/02-PORT_PLAN.md` sections 3 to 6. Nothing here was computed by re-implementing planner
-logic: every expected value is what the reference returned, logged or wrote.
+logic: every expected value is what the reference returned, logged or wrote (one exception: section 8a).
 
 ```
 .venv\Scripts\python.exe scripts\export_fixtures.py                     # everything (about 40 s)
@@ -297,6 +297,21 @@ exit_code}]}`. The env was `server_env(binary, [])`, so CUDA saw no GPUs. `expec
     accepts `00` and `+5`.
 15. `read_hot`: the header line is compared after `strip()`, and a duplicate layer line wins (last one).
 16. GLM 3.0bit never picks `-ub 512` at these budgets; Qwen on two GPUs and the UD set on three usually do.
+
+## 8a. Re-recorded scenarios (2026-12-04)
+
+The 47 Qwen 3.8 scenarios below changed when the `qwen4exp` indexer estimate was corrected (Qwen4-35B-A3B at
+1M context OOMed: the generic `ub x ctx x 6` bytes left 4.5 GiB short; measured `ctx x (8 x ub + 583)`, now in
+`strata_planner.py` and `buffer_model.cpp`). The exporter could not re-run them: it reads every real model up
+front, and `GLM-5.3-Flash-UD-IQ3_XXS` is no longer on disk. So only their compared fields (section 5.2) were
+re-recorded from the C++ Run path, through the patched planner; the diagnostic fields (`plan_call`, `trace`,
+`messagebox`) still hold the old reference's values. A future export with the patched reference reproduces the
+compared fields. The ids are the 25 `pw-027`..`pw-087` scenarios and 22 `t-*` scenarios whose plans differ:
+pw-027 pw-031 pw-032 pw-033 pw-034 pw-035 pw-036 pw-037 pw-038 pw-039 pw-040 pw-043 pw-045 pw-049 pw-051 pw-052
+pw-055 pw-058 pw-070 pw-071 pw-076 pw-080 pw-081 pw-085 pw-087 t-alias-override t-auto512-qwen
+t-env-cuda-preset t-gpu-spaces t-mtp-qwen-strata t-mtp-qwen-synth t-pe-200k-qwen t-pe-batchonly t-pe-cold-qwen
+t-pe-corrupt t-pe-nomoehot-qwen t-pe-prune-case t-pe-reuse-fits-qwen t-pe-reuse-nofit-qwen t-pe-wrongarch-qwen
+t-proc-lines t-rec-ok t-rec-wrongarch-qwen t-ubatch- t-ubatch-empty t-vendor-cuda12 t-vision-auto-qwen.
 
 ## 9. `--live`
 

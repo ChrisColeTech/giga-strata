@@ -23,6 +23,8 @@ public:
     const LogSummary &summary() const { return m_parser.summary(); }
 
 signals:
+    // The merged output exactly as read, before parsing (the run log file keeps it raw).
+    void outputRead(const QByteArray &bytes);
     void eventRead(const LogEvent &event);
     // exitCode as Windows reports it, so NTSTATUS codes like 0xC0000135 survive.
     void exited(quint32 exitCode);

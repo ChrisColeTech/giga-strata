@@ -4,6 +4,8 @@
 #include "planner_runner.h"
 #include "server_process.h"
 
+#include "launch/run_log_file.h"
+
 #include <QElapsedTimer>
 #include <QFutureWatcher>
 #include <QObject>
@@ -23,7 +25,9 @@ class TrayHost;
 // The server (05 section 4, 04 sections 5 and 6): plans the model's saved config on the Run path,
 // writes what planning deferred, starts the bundled (or override) llama-server and turns its
 // output into state, load progress, URL and tok/s. serve() replaces whatever runs without
-// asking; stop() kills (02 D6). Failures carry one plain sentence from ServerExit.
+// asking; stop() kills (02 D6). Failures carry one plain sentence from ServerExit. Each Serve
+// writes a RunLogFile in `runLogDirectory` (no file when it is empty): launcher lines, the
+// server's raw output and how the run ended.
 class LaunchController : public QObject {
     Q_OBJECT
     QML_ELEMENT
@@ -47,7 +51,7 @@ public:
     using HardwareSource = std::function<HardwareSnapshot()>;
 
     LaunchController(ModelConfigStore &configs, SettingsStore &settings, PlanningContext context,
-                     HardwareSource hardware, LogModel &log, QObject *parent = nullptr);
+                     HardwareSource hardware, LogModel &log, QString runLogDirectory, QObject *parent = nullptr);
     ~LaunchController() override;
 
     static void provide(LaunchController *instance);
@@ -82,6 +86,11 @@ private:
     void startServe(const QString &modelPath);
     void onPlanned();
     void onEvent(const LogEvent &event);
+    // A launcher message for the drawer and the run log file.
+    void logMessage(const QString &message);
+    void openRunLog();
+    // Writes how the run ended (when it is not already there) and closes the file.
+    void closeRunLog(const QString &endLine);
     void onExited(quint32 exitCode);
     void fail(const QString &reason);
     // A Run failure: `isLogged` adds run_process's CRITICAL line to the log first.
@@ -97,6 +106,8 @@ private:
     PlanningContext m_context;
     HardwareSource m_hardware;
     LogModel &m_log;
+    QString m_runLogDirectory;
+    RunLogFile m_runLog;
     TrayHost *m_tray = nullptr;
     ServerProcess m_process;
     QFutureWatcher<PlanJobResult> m_planWatcher;

@@ -12,10 +12,13 @@
 #include "launch/server_exit.h"
 
 #include <QCoreApplication>
+#include <QDir>
+#include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include <algorithm>
 #include <memory>
 
 // Runs the whole Run path against tests/tools/fake_server, which replays captured llama-server
@@ -50,7 +53,22 @@ private:
             const auto hardware = [] {
                 return HardwareSnapshot{{Gpu{0, QStringLiteral("Test GPU"), 8192, 16384}}, qint64(64) << 30};
             };
-            launcher = std::make_unique<LaunchController>(*configs, *settings, context, hardware, log);
+            launcher = std::make_unique<LaunchController>(*configs, *settings, context, hardware, log,
+                                                          folder.filePath(QStringLiteral("logs")));
+        }
+
+        // The run log files written so far, oldest first.
+        QStringList runLogs() const {
+            QStringList names = QDir(folder.filePath(QStringLiteral("logs")))
+                                    .entryList({QStringLiteral("server-run-*.log")}, QDir::Files);
+            // "...-120000.log" before "...-120000-2.log", as RunLogFile orders them
+            std::sort(names.begin(), names.end(), [](const QString &a, const QString &b) { return a.chopped(4) < b.chopped(4); });
+            return names;
+        }
+
+        QString runLogText(const QString &name) const {
+            QFile file(folder.filePath(QStringLiteral("logs/") + name));
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
         }
 
         bool waitFor(LaunchController::State state) {
@@ -108,6 +126,19 @@ private slots:
         QVERIFY2(world.launcher->failureReason().startsWith(QStringLiteral("The server could not load the model: ")),
                  qPrintable(world.launcher->failureReason()));
         QVERIFY(world.log.visibleText().contains(QStringLiteral("[LAUNCHER] Server exited with code 1")));
+
+        // The run survives on disk: launcher lines, the server's raw output, then how it ended.
+        const QStringList logs = world.runLogs();
+        QCOMPARE(logs.size(), 1);
+        const QString path = QDir::toNativeSeparators(world.folder.filePath(QStringLiteral("logs/") + logs[0]));
+        QVERIFY(world.log.visibleText().contains(QStringLiteral("[LAUNCHER] Log file: ") + path));
+        const QString text = world.runLogText(logs[0]);
+        const qsizetype command = text.indexOf(QStringLiteral("[LAUNCHER] Executing command: "));
+        const qsizetype server = text.indexOf(QStringLiteral("unknown model architecture"));
+        const qsizetype exited = text.indexOf(QStringLiteral("[LAUNCHER] Server exited with code 1"));
+        const qsizetype failed = text.indexOf(QStringLiteral("[LAUNCHER] Failed: The server could not load the model: "));
+        QVERIFY2(text.startsWith(QStringLiteral("[LAUNCHER] Run started ")), qPrintable(text.left(200)));
+        QVERIFY2(command > 0 && server > command && exited > server && failed > exited, qPrintable(text));
     }
 
     void missingDllGetsTheHint() {
@@ -131,6 +162,12 @@ private slots:
         QCOMPARE(world.launcher->modelName(), QStringLiteral("Second"));
         world.launcher->stop();
         QVERIFY(world.waitFor(LaunchController::State::Stopped));
+        // one file per run (the second may share the first's second, so it can carry a "-2")
+        const QStringList logs = world.runLogs();
+        QCOMPARE(logs.size(), 2);
+        QVERIFY(world.runLogText(logs[0]).contains(QStringLiteral("Test-MoE.gguf")));
+        QVERIFY(world.runLogText(logs[0]).trimmed().endsWith(QStringLiteral("[LAUNCHER] Stopped.")));
+        QVERIFY(world.runLogText(logs[1]).contains(QStringLiteral("Second.gguf")));
     }
 
     void missingBinaryFailsInWords() {
@@ -139,6 +176,8 @@ private slots:
         world.launcher->serve(world.model);
         QCOMPARE(world.launcher->state(), LaunchController::State::Failed);
         QVERIFY(world.launcher->failureReason().startsWith(QStringLiteral("llama-server was not found at C:\\no-such-dir")));
+        QCOMPARE(world.runLogs().size(), 1);
+        QVERIFY(world.runLogText(world.runLogs()[0]).contains(QStringLiteral("[LAUNCHER] Failed: llama-server was not found")));
     }
 
     void planFailureNeverStartsAProcess() {

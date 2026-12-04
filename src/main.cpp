@@ -89,7 +89,8 @@ int main(int argc, char *argv[]) {
     ModelLibrary library(settings, configs, paths.usageDirectory(), ShellActions::system());
     ModelLibrary::provide(&library);
     // Run takes its own reading: VRAM a just-stopped server held must count as free.
-    LaunchController launcher(configs, settings, planning, [] { return HardwareProbe().snapshot(); }, log);
+    LaunchController launcher(configs, settings, planning, [] { return HardwareProbe().snapshot(); }, log,
+                              paths.runLogDirectory());
     LaunchController::provide(&launcher);
 
     const QIcon appIcon = TrayHost::appIcon();

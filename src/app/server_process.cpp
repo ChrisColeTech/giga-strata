@@ -37,7 +37,11 @@ void ServerProcess::kill() {
 }
 
 void ServerProcess::readOutput() {
-    for (const LogEvent &event : m_parser.feed(m_process.readAllStandardOutput())) {
+    const QByteArray bytes = m_process.readAllStandardOutput();
+    if (!bytes.isEmpty()) {
+        emit outputRead(bytes);
+    }
+    for (const LogEvent &event : m_parser.feed(bytes)) {
         emit eventRead(event);
     }
 }

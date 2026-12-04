@@ -40,6 +40,7 @@ giga_strata_test(test_server_probe core/test_server_probe.cpp)
 giga_strata_test(test_log_line_classifier core/test_log_line_classifier.cpp)
 giga_strata_test(test_log_parser core/test_log_parser.cpp)
 giga_strata_test(test_server_exit core/test_server_exit.cpp)
+giga_strata_test(test_run_log_file core/test_run_log_file.cpp)
 # Track C: hardware (P3) and app layer
 giga_strata_test(test_gpu_info core/test_gpu_info.cpp)
 giga_strata_test(test_ram_info core/test_ram_info.cpp)

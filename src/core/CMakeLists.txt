@@ -73,6 +73,7 @@ qt_add_library(giga_core STATIC
     launch/expert_usage_args.h launch/expert_usage_args.cpp
     launch/run_planner.h launch/run_planner.cpp
     launch/launch_assembler.h launch/launch_assembler.cpp
+    launch/run_log_file.h launch/run_log_file.cpp
 )
 target_include_directories(giga_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(giga_core PUBLIC Qt6::Core)
