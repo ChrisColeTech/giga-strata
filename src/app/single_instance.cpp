@@ -6,7 +6,9 @@
 
 #include <utility>
 
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
 
 namespace {
 
@@ -42,9 +44,13 @@ bool SingleInstance::signalRunningInstance() {
     if (!socket.waitForConnected(CONNECT_TIMEOUT_MS)) {
         return false;
     }
+#ifdef Q_OS_WIN
     // This process was just started by the user, so it may hand the foreground to the running
     // instance; without that, Windows only flashes its taskbar button.
     AllowSetForegroundWindow(ASFW_ANY);
+#else
+    // macOS foreground handoff is best-effort; the running instance raises itself (tray_host).
+#endif
     socket.write(ACTIVATE_MESSAGE);
     socket.waitForBytesWritten(CONNECT_TIMEOUT_MS);
     socket.disconnectFromServer();

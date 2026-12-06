@@ -15,8 +15,14 @@ private slots:
         QVERIFY(monitor.hasReading());
         QVERIFY(monitor.hasRam());
         QVERIFY(monitor.freeRamBytes() <= monitor.totalRamBytes());
+#ifdef Q_OS_MACOS
+        // The synthetic Apple GPU is always present; a bogus server path is not an error.
+        QCOMPARE(monitor.gpus().size(), 1);
+        QVERIFY(monitor.gpuError().isEmpty());
+#else
         QVERIFY(monitor.gpus().isEmpty());
         QVERIFY(!monitor.gpuError().isEmpty());
+#endif
     }
 
     void pausedMonitorStopsPolling() {

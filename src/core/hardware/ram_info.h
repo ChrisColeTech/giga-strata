@@ -4,10 +4,20 @@
 
 #include <optional>
 
-// System RAM from GlobalMemoryStatusEx, the fallback strata_planner.free_ram_bytes uses.
-// nullopt when Windows does not answer, so the planner can treat RAM as unknown.
+// System RAM for the fallback RAM tier: GlobalMemoryStatusEx on Windows, Mach host_statistics64
+// + sysctl hw.memsize on macOS. nullopt when the OS does not answer, so the planner can treat
+// RAM as unknown.
 class RamInfo {
 public:
     static std::optional<qint64> freeBytes();
     static std::optional<qint64> totalBytes();
+
+#if defined(Q_OS_MACOS)
+    // Apple Silicon has one unified memory pool shared by CPU and GPU. The synthetic Apple GPU
+    // (HardwareProbe) takes Metal's recommended working set; the RAM tier is what is left after a
+    // fixed OS reserve, so gpu + ram + reserve never exceeds the machine and no byte is counted
+    // twice (mac plan section 5.3 "Budget subtlety").
+    static constexpr qint64 OS_RESERVE_BYTES = qint64(4) * 1024 * 1024 * 1024;
+    static std::optional<qint64> ramTierBytes(qint64 gpuCapacityBytes);
+#endif
 };

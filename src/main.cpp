@@ -18,6 +18,7 @@
 #include <QApplication>
 #include <QColor>
 #include <QDir>
+#include <QStandardPaths>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
 #include <QScreen>
@@ -29,11 +30,14 @@ Q_IMPORT_QML_PLUGIN(GigaStrataPlugin)
 
 namespace {
 
-// %APPDATA%\giga-strata\models (05 section 2); beside the exe when Windows gives no APPDATA.
-QString modelConfigDirectory() {
+// %APPDATA%\giga-strata\models on Windows (05 section 2); the data root's models folder
+// elsewhere (mac plan section 6), which is where paths.modelsDirectory() points.
+QString modelConfigDirectory(const Paths &paths) {
     const QString appData = qEnvironmentVariable("APPDATA");
-    const QString base = appData.isEmpty() ? QCoreApplication::applicationDirPath() : appData;
-    return QDir::toNativeSeparators(QDir(base).filePath(QStringLiteral("giga-strata/models")));
+    if (!appData.isEmpty()) {
+        return QDir::toNativeSeparators(QDir(appData).filePath(QStringLiteral("giga-strata/models")));
+    }
+    return paths.modelsDirectory();
 }
 
 QVector<int> detectedGpuIndices(const MonitorController &monitor) {
@@ -62,11 +66,32 @@ int main(int argc, char *argv[]) {
         return 0;
     }
 
-    const Paths paths(Paths::findProjectRoot(QCoreApplication::applicationDirPath()));
+    // A shipped .app has no writable project root, so its settings, models and logs live under
+    // QStandardPaths; a checkout keeps the project-root layout (mac plan section 6).
+    const QString applicationDirectory = QCoreApplication::applicationDirPath();
+    bool isBundled = false;
+#ifdef Q_OS_MACOS
+    isBundled = applicationDirectory.endsWith(QStringLiteral("/Contents/MacOS"));
+#endif
+    const QString dataRoot =
+        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/giga-strata");
+#ifdef Q_OS_MACOS
+    // Qt has no log-location enum; macOS convention is ~/Library/Logs.
+    const QString logRoot = QDir::homePath() + QStringLiteral("/Library/Logs/giga-strata");
+#else
+    const QString logRoot = dataRoot + QStringLiteral("/logs");
+#endif
+    const Paths paths = isBundled ? Paths::forDataRoot(dataRoot, logRoot)
+                                  : Paths(Paths::findProjectRoot(applicationDirectory));
     ShardCache shards;
     const LocalServerEnvironment serverEnvironment;
-    ServerBuild serverBuild(serverEnvironment, QDir::toNativeSeparators(QDir(QCoreApplication::applicationDirPath())
-                                                                            .filePath(QStringLiteral("server/llama-server.exe"))));
+#ifdef Q_OS_WIN
+    const QString bundledServer = QStringLiteral("server/llama-server.exe");
+#else
+    const QString bundledServer = QStringLiteral("server/llama-server");
+#endif
+    ServerBuild serverBuild(serverEnvironment,
+                            QDir::toNativeSeparators(QDir(applicationDirectory).filePath(bundledServer)));
     const PlanningContext planning{&serverBuild, &shards, paths.modelsDirectory(), paths.usageDirectory(),
                                    paths.hotDirectory()};
 
@@ -76,9 +101,16 @@ int main(int argc, char *argv[]) {
     AboutInfo::provide(&about);
     SettingsStore settings(paths.settingsFile());
     SettingsStore::provide(&settings);
-    MonitorController monitor{HardwareProbe()};
+    // On mac the probe reads the Metal working set from the resolved server's --list-devices
+    // (falling back to 0.75 x hw.memsize); Windows keeps nvidia-smi (mac plan section 5.3).
+#ifdef Q_OS_MACOS
+    const QString gpuProbeProgram = serverBuild.binaryFor(settings.serverOverride());
+#else
+    const QString gpuProbeProgram = QStringLiteral("nvidia-smi");
+#endif
+    MonitorController monitor{HardwareProbe(gpuProbeProgram)};
     MonitorController::provide(&monitor);
-    ModelConfigStore configs(modelConfigDirectory(), [&monitor] { return detectedGpuIndices(monitor); });
+    ModelConfigStore configs(modelConfigDirectory(paths), [&monitor] { return detectedGpuIndices(monitor); });
     configs.migrate(settings.document());
     ModelConfigStore::provide(&configs);
     LogModel log(nullptr);
@@ -89,7 +121,8 @@ int main(int argc, char *argv[]) {
     ModelLibrary library(settings, configs, paths.usageDirectory(), ShellActions::system());
     ModelLibrary::provide(&library);
     // Run takes its own reading: VRAM a just-stopped server held must count as free.
-    LaunchController launcher(configs, settings, planning, [] { return HardwareProbe().snapshot(); }, log,
+    LaunchController launcher(configs, settings, planning,
+                              [gpuProbeProgram] { return HardwareProbe(gpuProbeProgram).snapshot(); }, log,
                               paths.runLogDirectory());
     LaunchController::provide(&launcher);
 

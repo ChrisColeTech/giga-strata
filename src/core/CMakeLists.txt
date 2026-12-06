@@ -85,7 +85,12 @@ giga_strata_warnings(giga_core)
 add_library(giga_knapsack OBJECT moe/hot_builder.cpp)
 target_include_directories(giga_knapsack PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(giga_knapsack PRIVATE Qt6::Core)
-set_property(TARGET giga_knapsack PROPERTY MSVC_RUNTIME_CHECKS "")
+if(MSVC)
+    set_property(TARGET giga_knapsack PROPERTY MSVC_RUNTIME_CHECKS "")
+else()
+    # Debug defaults to -O0; the knapsack needs -O2 regardless of config (comment above).
+    target_compile_options(giga_knapsack PRIVATE -O2)
+endif()
 giga_strata_warnings(giga_knapsack)
 
 target_sources(giga_core PRIVATE $<TARGET_OBJECTS:giga_knapsack>)

@@ -5,10 +5,14 @@
 
 ShellActions ShellActions::system() {
     ShellActions actions;
-    actions.startDetached = [](const QString &program, const QString &nativeArguments) {
+    actions.startDetached = [](const QString &program, const QStringList &arguments) {
         QProcess process;
         process.setProgram(program);
-        process.setNativeArguments(nativeArguments);
+#ifdef Q_OS_WIN
+        process.setNativeArguments(arguments.join(u' '));
+#else
+        process.setArguments(arguments);
+#endif
         return process.startDetached();
     };
     actions.openUrl = [](const QUrl &url) { return QDesktopServices::openUrl(url); };

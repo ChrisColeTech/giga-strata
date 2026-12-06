@@ -62,7 +62,7 @@ private slots:
     }
 
     void launcherLinesMatchTheProcessScenarios() {
-        for (const QString id : {QStringLiteral("t-proc-dll"), QStringLiteral("t-proc-lines")}) {
+        for (const QString &id : {QStringLiteral("t-proc-dll"), QStringLiteral("t-proc-lines")}) {
             const QString file = id + QStringLiteral(".json");
             const QJsonObject fixture =
                 GoldenCases::readObject(GoldenCases::root() + QStringLiteral("/fixtures/scenarios/") + file);

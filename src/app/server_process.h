@@ -21,6 +21,8 @@ public:
     void kill();
     bool isRunning() const { return m_process.state() != QProcess::NotRunning; }
     const LogSummary &summary() const { return m_parser.summary(); }
+    // CrashExit on a Unix signal death; ServerExit uses it to explain a macOS crash (section 8.4).
+    QProcess::ExitStatus exitStatus() const { return m_process.exitStatus(); }
 
 signals:
     // The merged output exactly as read, before parsing (the run log file keeps it raw).

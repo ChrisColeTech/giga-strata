@@ -11,7 +11,16 @@ QString joined(const QString &root, const QString &relative) {
 
 } // namespace
 
-Paths::Paths(const QString &projectRoot) : m_projectRoot(QDir::toNativeSeparators(QDir::cleanPath(projectRoot))) {}
+Paths::Paths(const QString &projectRoot)
+    : m_projectRoot(QDir::toNativeSeparators(QDir::cleanPath(projectRoot))),
+      m_logRoot(joined(m_projectRoot, QStringLiteral("logs"))) {}
+
+Paths Paths::forDataRoot(const QString &dataRoot, const QString &logRoot) {
+    Paths paths(dataRoot);
+    paths.m_logRoot = logRoot.isEmpty() ? joined(paths.m_projectRoot, QStringLiteral("logs"))
+                                        : QDir::toNativeSeparators(QDir::cleanPath(logRoot));
+    return paths;
+}
 
 QString Paths::findProjectRoot(const QString &startDirectory) {
     QDir directory(startDirectory);
@@ -40,7 +49,7 @@ QString Paths::modelsDirectory() const {
 }
 
 QString Paths::runLogDirectory() const {
-    return joined(m_projectRoot, QStringLiteral("logs"));
+    return m_logRoot;
 }
 
 QString Paths::thirdPartyDirectory() const {

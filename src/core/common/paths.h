@@ -12,15 +12,21 @@ public:
     // falls back to startDirectory when none is found.
     static QString findProjectRoot(const QString &startDirectory);
 
+    // A data-root layout for a shipped .app, whose bundle is read-only and has no project root
+    // (mac plan section 6). dataRoot holds settings/models/usage; logRoot (default dataRoot/logs)
+    // is where serve run logs go.
+    static Paths forDataRoot(const QString &dataRoot, const QString &logRoot = QString());
+
     const QString &projectRoot() const { return m_projectRoot; }
     QString settingsFile() const;
     QString usageDirectory() const;
     QString hotDirectory() const;
     QString modelsDirectory() const;
     QString thirdPartyDirectory() const;
-    // Serve run logs (RunLogFile), beside the build scripts' logs.
+    // Serve run logs (RunLogFile), beside the build scripts' logs in a checkout.
     QString runLogDirectory() const;
 
 private:
     QString m_projectRoot;
+    QString m_logRoot;
 };

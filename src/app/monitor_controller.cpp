@@ -1,5 +1,6 @@
 #include "monitor_controller.h"
 
+#include "common/constants.h"
 #include "hardware/gpu_info.h"
 #include "hardware/ram_info.h"
 
@@ -87,8 +88,16 @@ void MonitorController::poll() {
         } else {
             reading.gpuError = gpus.error();
         }
-        reading.freeRamBytes = RamInfo::freeBytes();
         reading.totalRamBytes = RamInfo::totalBytes();
+#ifdef Q_OS_MACOS
+        // The RAM tier is what is left of the unified pool after the synthetic GPU's working set
+        // and the OS reserve, so the two tiers never double-count (mac plan section 5.3).
+        const qint64 gpuCapacityBytes =
+            reading.gpus.isEmpty() ? 0 : qint64(reading.gpus.constFirst().totalMib) * constants::MIB;
+        reading.freeRamBytes = RamInfo::ramTierBytes(gpuCapacityBytes);
+#else
+        reading.freeRamBytes = RamInfo::freeBytes();
+#endif
         return reading;
     }));
 }
