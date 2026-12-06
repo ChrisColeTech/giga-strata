@@ -13,6 +13,12 @@ TextField {
 
     signal picked(url fileUrl)
 
+    // Opens the native picker, so a control that reveals this field can open it on the
+    // user's behalf (e.g. enabling the custom llama-server).
+    function openPicker() {
+        picker.open()
+    }
+
     toolTipText: text
     input.color: input.activeFocus ? Theme.text1 : "transparent"
 

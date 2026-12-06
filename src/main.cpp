@@ -59,6 +59,11 @@ int main(int argc, char *argv[]) {
     QApplication::setApplicationName(QStringLiteral("Giga Strata"));
     QApplication::setOrganizationName(QStringLiteral("giga-strata"));
     QApplication::setApplicationVersion(QStringLiteral(GIGA_STRATA_VERSION));  // CMake project VERSION
+#ifdef Q_OS_MACOS
+    // macOS idiom: the app keeps running when its window is closed (it stays in the menu bar);
+    // only Quit exits. The close button hides the window (TrayHost intercepts it).
+    QApplication::setQuitOnLastWindowClosed(false);
+#endif
 
     // FR-6.3: checked before anything else loads, so a second launch exits within milliseconds.
     SingleInstance singleInstance(SingleInstance::keyForInstallation(QCoreApplication::applicationDirPath()));

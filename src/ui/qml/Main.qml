@@ -48,10 +48,6 @@ ApplicationWindow {
 
                 ModelsPage {
                     onConfigRequested: (path, name, opener) => window.openModelConfig(path, name, opener)
-                    onAddFolderRequested: opener => {
-                        window.closeOthers(settingsWindow)
-                        settingsWindow.showSection(settingsWindow.modelsSection, opener)
-                    }
                 }
                 ServingPage {
                     id: servingPage

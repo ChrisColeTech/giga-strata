@@ -1006,3 +1006,40 @@ decision beyond it:
    app's `LaunchController` drove a real serve of both an embedding GGUF and a 70 GiB MoE
    GGUF, reached `listening`, served a request and stopped. The Homebrew server was not
    installed; the LM Studio override was used for bring-up only (not shipped).
+
+## 17. Owner feedback round (2026-12-06, after first install)
+
+Four issues the owner hit running the installed app; all fixed on the `macos` branch and
+verified except the tray close (needs a live window to confirm).
+
+1. **Models-grid "Add a model folder" opened Settings instead of a folder picker.** `docs/04`
+   section 2 designed it that way; the owner wants the picker. `ModelsPage.qml` now owns a
+   `FolderDialog` and calls `ModelLibrary.addFolder(selectedFolder)` directly; the
+   `addFolderRequested` signal and its `Main.qml` handler are removed. `docs/04` section 2
+   updated. Verified: a native panel sheet now attaches on click (0 before).
+2. **Custom llama-server picker only looked for `.exe`** (`SettingsServer.qml`), hiding the
+   extensionless mac `llama-server`. The filter and placeholder are now platform-aware, and
+   enabling the "Use a different llama-server" toggle opens the picker (new
+   `PathField.openPicker()`, called via `Qt.callLater`).
+3. **Close quit the app instead of hiding to the menu bar.** `TrayHost::shouldHideOnClose()`
+   was `m_isServing && m_isKeepingServingInTray`, so a plain close quit. On macOS it now always
+   hides (menu-bar idiom) and `main.cpp` sets `setQuitOnLastWindowClosed(false)`; Quit is Cmd+Q
+   or the tray menu.
+4. **No bundled llama-server.** Decision 2 deferred bundling, so the "bundled" default pointed
+   at nothing. The build now bundles **upstream llama.cpp** for arm64/Metal, statically linked
+   (one self-contained binary):
+   - `third_party/llama.cpp-upstream`, configured `-DGGML_METAL=ON -DBUILD_SHARED_LIBS=OFF
+     -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF`, staged by the existing `scripts/stage-server.sh`
+     into `Contents/MacOS/server/` with `BUILD_INFO.txt`.
+   - **Ordering bug fixed:** `build.sh` signed the app *before* staging the server, leaving the
+     server outside the seal. It now stages, then ad-hoc signs (`codesign --deep` covers the
+     nested server).
+   - Upstream has **no `--moe-hot`**, so per-expert placement stays off until the owner's fork
+     is built for Metal; whole-layer GPU/RAM/SSD planning works.
+   - `-DLLAMA_OPENSSL=OFF` matters: with SSL on, llama-server dynamically linked Homebrew
+     OpenSSL (`/opt/homebrew/opt/openssl@4/lib/...`, built for macOS 27), breaking
+     self-containment and the macOS 26 floor.
+
+Verified: bundle 161 MB, app and server both `minos 14.0`, server self-contained (system
+frameworks only) and reports `MTL0: Apple M2 Ultra (53084 MiB)`; `codesign --verify --deep
+--strict` OK.
