@@ -61,5 +61,13 @@ if ! "$QT_DIR/bin/macdeployqt" "$APP" -qmldir="$ROOT/src/ui/qml" -always-overwri
     exit 1
 fi
 echo "[DEPLOY] SUCCESS - \"$APP\" is self-contained - logs/deploy_$CONFIG.log"
+
+# Ad-hoc sign so a copy to another Mac does not draw a Gatekeeper "damaged" prompt (mac plan 9.1).
+# A hybrid signature is fine for the owner's own machines; no Developer ID/notarization in v1.
+codesign --force --deep --sign - "$APP" >"$LOGS/sign_$CONFIG.log" 2>&1 || {
+    echo "[SIGN] FAILED - logs/sign_$CONFIG.log"; tail -10 "$LOGS/sign_$CONFIG.log"; exit 1;
+}
+echo "[SIGN] SUCCESS - ad-hoc signed \"$APP\" - logs/sign_$CONFIG.log"
+
 "$SCRIPT_DIR/stage-server.sh" "$CONFIG"
 exit $?

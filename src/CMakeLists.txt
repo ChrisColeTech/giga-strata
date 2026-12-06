@@ -10,6 +10,9 @@ target_link_libraries(giga-strata PRIVATE giga_app giga_appplugin giga_ui giga_u
                                           Qt6::Widgets Qt6::Quick Qt6::QuickControls2)
 
 if(APPLE)
+    # MACOSX_BUNDLE_ICON_FILE only names the icon; copy the .icns into Contents/Resources.
+    set_source_files_properties(${CMAKE_SOURCE_DIR}/assets/app-icon.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(giga-strata PRIVATE ${CMAKE_SOURCE_DIR}/assets/app-icon.icns)
     set_target_properties(giga-strata PROPERTIES
         OUTPUT_NAME "Giga Strata"                        # -> build/<cfg>/bin/Giga Strata.app
         MACOSX_BUNDLE_BUNDLE_NAME "Giga Strata"
