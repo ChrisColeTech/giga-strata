@@ -1,8 +1,8 @@
 #include "gguf/shard_finder.h"
 
+#include "common/model_names.h"
 #include "gguf/model_source.h"
 
-#include <QFileInfo>
 #include <QRegularExpression>
 
 Result<QStringList> ShardFinder::shardPaths(const ModelSource &source, const QString &path) {
@@ -21,7 +21,7 @@ Result<QStringList> ShardFinder::shardPaths(const ModelSource &source, const QSt
         const QString shard = QStringLiteral("%1-%2-of-%3.gguf").arg(base).arg(i, 5, 10, QLatin1Char('0')).arg(total);
         paths.append(shard);
         if (!source.exists(shard)) {
-            missing.append(QFileInfo(shard).fileName());
+            missing.append(ModelNames::baseName(shard));
         }
     }
     if (!missing.isEmpty()) {

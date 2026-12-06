@@ -6,14 +6,18 @@
 
 #include <QDir>
 
+#include <algorithm>
+
 namespace {
 
 // os.path.dirname(os.path.abspath(path)). Unlike QFileInfo, Python keeps the drive letter's case
 // ("c:\users"), and the folders found here end up verbatim in the server's PATH.
 QString pythonParentDirectory(const QString &path) {
-    const QString absolute = QDir::isAbsolutePath(path) ? path : QDir::current().absoluteFilePath(path);
+    // A Windows drive path is absolute even on macOS, where QDir::isAbsolutePath says no.
+    const bool hasDrive = path.size() >= 2 && path.at(1) == u':';
+    const QString absolute = (hasDrive || QDir::isAbsolutePath(path)) ? path : QDir::current().absoluteFilePath(path);
     const QString clean = QDir::toNativeSeparators(QDir::cleanPath(absolute));
-    const qsizetype cut = clean.lastIndexOf(u'\\');
+    const qsizetype cut = std::max(clean.lastIndexOf(u'\\'), clean.lastIndexOf(u'/'));
     return cut <= 2 ? clean.left(cut + 1) : clean.left(cut);
 }
 

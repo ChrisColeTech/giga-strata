@@ -152,11 +152,16 @@ private slots:
     }
 
     void missingDllGetsTheHint() {
+#ifdef Q_OS_MACOS
+        QSKIP("0xC0000135 is a Windows NTSTATUS; Unix process exit codes are 8-bit, so the "
+              "fixture's code cannot survive. macOS reports a real missing dylib via dyld instead.");
+#else
         World world;
         replay("missing_dll_lmstudio.log", false, 0xC0000135);
         world.launcher->serve(world.model);
         QVERIFY(world.waitFor(LaunchController::State::Failed));
         QCOMPARE(world.launcher->failureReason(), ServerExit::missingDllHint());
+#endif
     }
 
     void serveReplacesTheRunningServer() {

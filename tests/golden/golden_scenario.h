@@ -44,6 +44,13 @@ public:
 #endif
     }
 
+    // A real directory path that always carries a separator, so path_key::join keeps the native
+    // separator instead of falling back to '\' for a bare name like "moe_usage".
+    static QString nativeDir(const QString &fixtureDir) {
+        const QString path = localPath(fixtureDir);
+        return path.endsWith(u'/') ? path : path + u'/';
+    }
+
     QJsonObject run(const QJsonObject &fixture) const {
         // the exporter resets the usage folder to empty before every scenario
         QDir().mkpath(localPath(fixture.value(QStringLiteral("usage_dir")).toString()));
@@ -76,8 +83,8 @@ public:
         // models_dir keys the virtual GoldenModelSource (Windows strings), so it is not translated;
         // usage/hot dirs are real, so they are.
         environment.modelsDirectory = fixture.value(QStringLiteral("models_dir")).toString();
-        environment.usageDirectory = localPath(fixture.value(QStringLiteral("usage_dir")).toString());
-        environment.hotDirectory = localPath(fixture.value(QStringLiteral("hot_dir")).toString());
+        environment.usageDirectory = nativeDir(fixture.value(QStringLiteral("usage_dir")).toString());
+        environment.hotDirectory = nativeDir(fixture.value(QStringLiteral("hot_dir")).toString());
 
         RunPlan run = RunPlanner::plan(settings.value(), environment);
         log += run.logLines;
