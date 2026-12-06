@@ -955,3 +955,54 @@ depend on facts outside the repo. A reviewer should check each.
     so the `shlex` goldens pass; add a mac POSIX mode with its own fixtures later.
 12. **CI.** Add a mac runner? *Recommendation:* add `macos-15` (or later) after M5 passes,
     building/tests only (no code signing yet).
+
+## 16. Implementation notes (added on execution — corrections to this plan)
+
+The port was implemented from this document on an Apple M2 Ultra, macOS 27.2.1, Qt 6.8.3
+`clang_64` (aqt). All phases M0–M5 passed. Points where this document was wrong or needed a
+decision beyond it:
+
+1. **`QStandardPaths::GenericLogLocation` does not exist** (§6 table, §6 implementation sketch).
+   Qt has no log-location enum. `main.cpp` builds `~/Library/Logs/giga-strata` from
+   `QDir::homePath()` instead; `Paths::forDataRoot(dataRoot, logRoot)` still takes the log
+   root.
+2. **`MACOSX_BUNDLE_EXECUTABLE_NAME` must equal `OUTPUT_NAME`** (§3.2 snippet set them to
+   `giga-strata` and `Giga Strata`). `macdeployqt` and LaunchServices read `CFBundleExecutable`
+   from the plist and look for a file of that name inside `Contents/MacOS`; the mismatch made
+   `macdeployqt` fail with "Could not find bundle binary". Both are `Giga Strata` here. The
+   §9 bundle layout drawing (`MacOS/giga-strata`) is therefore `MacOS/Giga Strata`.
+3. **Qt 6.8.3 still links `-framework AGL`, which macOS 26+ SDKs no longer ship** (§2.3
+   "VERIFY", OPEN QUESTION 2). The runtime `AGL.framework` is a stub with no linkable binary,
+   so `-framework AGL` cannot resolve. The top-level `CMakeLists.txt` pre-creates
+   `WrapOpenGL::WrapOpenGL` (linking only `OpenGL::GL`); Qt's `FindWrapOpenGL.cmake` returns
+   early when that target exists. Qt 6.8.3 otherwise configures, builds, deploys and runs.
+4. **A hardcoded `'\'` is not a path separator on macOS, and `QDir::toNativeSeparators` /
+   `fromNativeSeparators` do not fold it** (`fromNativeSeparators("a\\b") == "a\\b"` on Qt
+   6.8/mac). §10.2's "translate only at the materialize/list/stat boundary" is not sufficient:
+   the engine derives hot-file and usage paths (`path_key::join`, `ModelNames::usagePath`,
+   `HotCache`) and hands them to the server, so those must be native too. `path_key` now keeps
+   the reference's lowercase+backslash **keys** (so caches/de-dupe match the Windows
+   recordings) but its **join** follows the separator the directory already uses, and its
+   **absolute** treats a `N:` drive path as absolute off Windows. `ModelNames::baseName` is
+   used for base names instead of `QFileInfo::fileName()`.
+5. **The golden harness passes 182/182 on macOS.** Beyond §10.2's mtime/argv/path work, the
+   fixture usage/hot directories are passed to the engine with a trailing native separator
+   (bare `moe_usage` made `path_key::join` pick `'\'`), and the comparison folds `'\'`→`'/'`
+   on macOS so the Windows-recorded expected strings still match. The Windows CI job remains
+   authoritative.
+6. **Unified-budget constants.** `RamInfo::OS_RESERVE_BYTES` is 4 GiB;
+   `ramCap = max(0, hw.memsize − gpuCap − OS_RESERVE)` (this Mac: 65536 − 53084 − 4096 =
+   8356 MiB RAM tier). The synthetic GPU's `totalMib == freeMib == 53084` (Metal's
+   `recommendedMaxWorkingSetSize`, read from the resolved server's `MTL0:` line, else
+   `0.75 × hw.memsize`).
+7. **`test_single_instance`** used a 53-char socket key, which exceeds the macOS Unix-domain
+   socket path limit (the temp dir is ~50 chars); `QLocalServer::listen` returns "Name error".
+   The test key is shortened. The real `keyForInstallation` key (24 chars) is fine.
+8. **R32 gate vs linker warnings.** `build.sh` ignores `ld: warning: ignoring duplicate
+   libraries` (CMake links the static libs through both the app and its QML plugin); R32 is
+   about project-code compiler warnings.
+9. **Serving verified** with the LM Studio `llama-server` (decision 2): the engine's
+   `-ot …=MTL0`, `--devd MTL0`, `--mmproj-device MTL0` are accepted by the Metal backend; the
+   app's `LaunchController` drove a real serve of both an embedding GGUF and a 70 GiB MoE
+   GGUF, reached `listening`, served a request and stopped. The Homebrew server was not
+   installed; the LM Studio override was used for bring-up only (not shipped).
