@@ -26,6 +26,11 @@ Home homeOf(const ModelLayout &layout, const Plan &plan, int layer) {
 }
 
 QString gpuLabel(const Gpu &gpu) {
+    // The one Apple Silicon pool is labelled "Unified memory" (mac plan section 5.3 item 5);
+    // NVIDIA rows keep "GPU<n>" so the Windows UI is unchanged.
+    if (gpu.name.contains(QLatin1String("Apple"), Qt::CaseInsensitive)) {
+        return QStringLiteral("Unified memory");
+    }
     return QStringLiteral("GPU%1").arg(gpu.index);
 }
 

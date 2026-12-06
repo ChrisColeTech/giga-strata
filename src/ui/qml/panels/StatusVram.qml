@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import GigaStrata.App
 
 // One GPU's VRAM meter in the status bar: name, a tier-colored bar, mono `used/total GB`.
 RowLayout {
@@ -12,7 +13,7 @@ RowLayout {
     spacing: Theme.space2
 
     Text {
-        text: qsTr("GPU%1").arg(root.gpu.index)
+        text: SystemInfo.gpuLabel(root.gpu.index)
         font.family: Theme.uiFamily
         font.pointSize: Theme.captionSize
         color: Theme.text2

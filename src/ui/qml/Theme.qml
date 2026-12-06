@@ -44,7 +44,7 @@ QtObject {
     readonly property color dangerPressed: Qt.tint(danger, Qt.rgba(0, 0, 0, 0.08))
 
     // 6.3 typography
-    readonly property string uiFamily: "Segoe UI"
+    readonly property string uiFamily: SystemInfo.uiFamily
     readonly property string monoFamily: SystemInfo.monoFamily
     readonly property real displaySize: 20
     readonly property real titleSize: 14

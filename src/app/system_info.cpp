@@ -29,6 +29,10 @@ QString pickMonoFamily() {
     const QString preferred = QStringLiteral("Cascadia Mono");
     return QFontDatabase::hasFamily(preferred) ? preferred : QStringLiteral("Consolas");
 }
+
+QString pickUiFamily() {
+    return QStringLiteral("Segoe UI");
+}
 #else
 // AppKit reports reduced motion (mac plan section 4/5).
 double readMotionScale() {
@@ -40,11 +44,34 @@ QString pickMonoFamily() {
     const QString preferred = QStringLiteral("SF Mono");
     return QFontDatabase::hasFamily(preferred) ? preferred : QStringLiteral("Menlo");
 }
+
+// The system UI font ("Segoe UI" has no macOS equivalent).
+QString pickUiFamily() {
+    return QFontDatabase::systemFont(QFontDatabase::GeneralFont).family();
+}
 #endif
 
 } // namespace
 
-SystemInfo::SystemInfo(QObject *parent) : QObject(parent), m_motionScale(readMotionScale()), m_monoFamily(pickMonoFamily()) {}
+SystemInfo::SystemInfo(QObject *parent)
+    : QObject(parent), m_motionScale(readMotionScale()), m_monoFamily(pickMonoFamily()), m_uiFamily(pickUiFamily()) {}
+
+QString SystemInfo::gpuLabel(int index) const {
+#ifdef Q_OS_WIN
+    return QStringLiteral("GPU%1").arg(index);
+#else
+    Q_UNUSED(index);
+    return QStringLiteral("Unified memory");
+#endif
+}
+
+QString SystemInfo::deviceName(int index) const {
+#ifdef Q_OS_WIN
+    return QStringLiteral("CUDA%1").arg(index);
+#else
+    return QStringLiteral("MTL%1").arg(index);
+#endif
+}
 
 void SystemInfo::provide(SystemInfo *instance) {
     Q_ASSERT(!s_instance);
