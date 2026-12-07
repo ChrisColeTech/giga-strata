@@ -48,14 +48,15 @@ loads in about 10 s under `mlx-vlm` 0.8.3 and generates at **~49 tok/s**.
 | Log formats | Python `logging`: `Prefill completed: request=… prompt_tokens=35 … rate=3.0 tok/s`, `Decode completed: request=… generated_tokens=68 … rate=48.9 tok/s`, `Decode progress: … rate=… tok/s`, `Uvicorn running on http://…`, failures as tracebacks plus `Failed to load model: …` |
 | Expert offload | `--expert-cache-gb` bounds resident experts, but only for checkpoints converted with `mlx_vlm.moe_offload`, not ordinary MLX downloads |
 | Install footprint | A venv with `mlx-vlm` 0.8.3 on Homebrew Python 3.15 is **1.0 GB**: `mlx` 244 MB (105 MB of it `mlx.metallib`), `transformers` 130, `pyarrow` 129, `scipy` 98, `pandas` 81, `cv2` 65, `mlx_vlm` 43, `numpy` 34, `mlx_audio` 29. `pyarrow`/`pandas`/`scipy` come from hard dependencies (`datasets`, `opencv-python`, `mlx-audio`) the server does not need for text/image chat |
-| Reuse LM Studio's MLX engine? | **No.** `~/.lmstudio/extensions/backends/mlx-llm-*` is a closed Node addon (`llm_engine_mlx_amphibian.node`), not a server we can launch |
+| What does LM Studio use? | The same stack. A 3.6 MB Node bridge (`llm_engine_mlx_amphibian.node`) drives a bundled CPython 3.11 running LM Studio's `mlx_engine` (published at `github.com/lmstudio-ai/mlx-engine`) on `mlx` 0.32.5, **`mlx_vlm` 0.8.3** and `mlx_lm` 0.31.4.dev132, plus PyTorch (573 MB) for image preprocessing. ~1.1 GB for the current version, downloaded as an add-on (old versions kept). Not reusable as a server: no CLI, and its folder names change per update (`@46`) |
 | Homebrew | `mlx-lm` has a formula (0.32.2). `mlx-vlm` has none |
 
 ## 2. Decisions
 
-1. **Engine: `mlx-vlm`'s server, not `mlx-lm`.** `mlx-vlm` is the only one that runs the owner's
-   largest model. It covers text-only models too, and gives structured load progress over
-   `/health`. `mlx-lm` adds nothing here and can be a later second MLX engine (phase M4).
+1. **Engine: `mlx-vlm`'s server only. `mlx-lm` is not added.** `mlx-vlm` runs the owner's largest
+   model, which `mlx-lm` cannot. It covers text-only models too, and gives structured load
+   progress over `/health`. A second MLX engine would add code, tests and size without
+   adding a model we can run.
 2. **Not considered further:** a Swift/C++ MLX server (every architecture would need porting
    from Python), LM Studio's engine (closed), or converting MLX → GGUF in the app (lossy: it
    quantizes twice).
@@ -69,7 +70,13 @@ loads in about 10 s under `mlx-vlm` 0.8.3 and generates at **~49 tok/s**.
    **VERIFY** the app object is importable and that the middleware covers `/v1/chat/completions`,
    `/v1/completions` and `/v1/responses`. Fallback: show the required model id in the Serving
    readout with a Copy button.
-5. **Pin everything.** `mlx-vlm` is 0.x and changes quickly. The runtime is built from a lock
+5. **Bundle the runtime in the app** (section 7, option A). This follows the app's convention: it
+   ships everything it needs, and the built `.app` is self-contained and movable.
+6. **GGUF and MLX copies of a model are separate rows.** Matching downloads by name is
+   unreliable, and each copy has its own quant, size and settings.
+7. **Unrunnable MLX folders are listed greyed out with the reason** (section 3), not hidden,
+   so a model never silently disappears.
+8. **Pin everything.** `mlx-vlm` is 0.x and changes quickly. The runtime is built from a lock
    file. Upgrading it is a deliberate change with the section 9 gates rerun, as with the server pin.
 
 ## 3. Model discovery
@@ -95,9 +102,17 @@ by `model.safetensors.index.json`). The scanner already walks the configured fol
   | draft, usage | finders | false (not supported for MLX) |
 
 - **New fields:** `engine` (`Gguf`/`Mlx`) and `unsupportedReason` (empty when runnable).
-  `unsupportedReason` is set when `model_type` is not in the bundled runtime's model list. That
-  list is generated at build time from `mlx_vlm/models/*` into a resource, so scanning never
-  starts Python.
+  `unsupportedReason` is decided without loading weights or starting Python, the same way
+  `mlx-vlm` decides (`mlx_vlm/utils.py`, `get_model_type` + `get_model_and_args`). It reads
+  `config.json`'s `model_type` (or `speculators_model_type`), lowercases it, applies
+  `MODEL_REMAPPING`, and checks that a module of that name exists under `mlx_vlm/models`.
+  If none does, `mlx-vlm` itself fails with `Model type X not supported` before reading
+  any weights. `scripts/build-mlx-runtime.sh` exports the module names and the remapping table
+  into a resource the scanner reads. Other reasons: no `model_type`, or a `model_file` entry
+  (custom code that needs `--trust-remote-code`; not offered).
+  This catches unsupported architectures only. A supported architecture can still fail to
+  load (missing tokenizer, an unsupported quantization mode). That shows as a normal Failed run
+  with the engine's message (section 4).
 - **UI:** an Engine column/filter in the Models table. Unsupported rows are greyed out, their
   Serve is disabled, and a tooltip gives the reason. On Windows and Linux, MLX folders are skipped
   entirely.
@@ -153,7 +168,7 @@ parser. Uptime, URL copy and tray state come from `LaunchController` unchanged.
 | B. Installed on demand into `~/Library/Application Support/giga-strata/mlx-runtime` | App stays 160 MB | Small download for GGUF-only users | Needs network on first MLX serve; a second thing to version; not self-contained |
 | C. User-provided Python (Settings path, like the server override) | 0 | Trivial; good for development | Not a product answer: breaks on version drift |
 
-**Recommendation: A, with C kept as a developer override** (Settings → "MLX Python", mirroring
+**Decision: A** (decision 5), with C kept as a developer override (Settings → "MLX Python", mirroring
 the llama-server override). Trimming: install `mlx-vlm` with `--no-deps`, then only what
 `mlx_vlm.server` imports for text and image chat (`mlx`, `transformers`, `tokenizers`, `numpy`,
 `Pillow`, `jinja2`, `sentencepiece`, `fastapi`, `starlette`, `uvicorn`, `pydantic`, `httpx`,
@@ -192,7 +207,7 @@ New script `scripts/build-mlx-runtime.sh`:
 | **M1** | Launch path (section 4) using option C (Settings → MLX Python) | From the app: Serve the Qwen4-35B, Ready with load progress, chat from an OpenAI client using an arbitrary model name, tok/s shown, Stop frees wired memory. Same for the 0.5B |
 | **M2** | Bundled runtime (section 7), gate extended | A fresh `rm -rf` build copied to /Applications serves both models with no Python on PATH. `codesign --verify --deep --strict` passes. Recorded app size |
 | **M3** | Parameters and fit check (section 5) | `ctx`, KV bits and prefill step reach argv. Fit line matches measured wired memory within 10%. Unsupported/verify-only options hidden |
-| **M4** (optional) | `mlx-lm` as a second MLX engine; `moe_offload` checkpoints with `--expert-cache-gb` planned like GGUF experts | A model larger than the working set serves via expert offload |
+| **M4** (optional) | `moe_offload` checkpoints with `--expert-cache-gb` planned like GGUF experts | A model larger than the working set serves via expert offload |
 
 ## 10. Risks and VERIFY list
 
@@ -213,8 +228,6 @@ New script `scripts/build-mlx-runtime.sh`:
 
 ## 11. Open questions (owner)
 
-1. Accept a 0.6–1 GB app for bundled MLX (option A), or prefer on-demand install (B)?
-2. Show unsupported MLX folders greyed out (recommended), or hide them?
-3. Should GGUF and MLX copies of the same model be grouped as one row with an engine choice,
-   or stay as separate rows? (Recommended: separate rows first.)
-4. Is `mlx-lm` (M4) wanted at all, given `mlx-vlm` covers text models?
+None blocking. Bundling, separate rows, greyed-out unsupported folders and `mlx-vlm` only are
+decided (section 2). The app size after trimming is measured in M2. If it lands well above
+1 GB, that size gets reported to the owner.
