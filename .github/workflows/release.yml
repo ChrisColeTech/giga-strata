@@ -8,12 +8,13 @@ name: Release
 #   macOS    Apple silicon .app (zip) with the Metal llama-server built from the pinned commit and
 #            the bundled MLX runtime
 #   Linux    x86-64 AppImage and tar.gz with the CUDA 13 llama-server built from the pinned commit
-# - Every push to main builds, tests and packages. When the project version in CMakeLists.txt
-#   has no release yet, it publishes release vX.Y.Z (creating the tag at the pushed commit).
-#   When that version is already released, nothing is published: bump VERSION to release.
+# - Every push to main is a release. The version is the latest vX.Y.Z tag with its patch bumped
+#   (v0.2.0 -> v0.2.1), or the version in CMakeLists.txt when that is higher: set it there for a
+#   minor or major jump. Each build uses that version, the release is tagged at the pushed commit,
+#   and the bump is committed back to main so CMakeLists.txt matches the latest release.
 #   Pushes that only touch docs or Markdown don't run it.
 # - Running it by hand builds and tests and uploads the packages as workflow artifacts; tick
-#   "publish" to also publish, under the same rule.
+#   "publish" to also publish.
 on:
   push:
     branches: [main]
@@ -39,9 +40,25 @@ jobs:
       version: ${{ steps.read.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-      - name: Read the project version
+        with:
+          fetch-depth: 0  # the release tags
+
+      # The latest release with its patch bumped, unless CMakeLists.txt names a higher version.
+      - name: Choose the release version
         id: read
-        run: echo "version=$(sed -n 's/^project(giga-strata VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" >> "$GITHUB_OUTPUT"
+        run: |
+          current="$(sed -n 's/^project(giga-strata VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          latest="$(git tag -l 'v[0-9]*' --sort=-v:refname | head -1)"
+          latest="${latest#v}"
+          highest="$(printf '%s\n%s\n' "$latest" "$current" | sort -V | tail -1)"
+          if [ -z "$latest" ] || { [ "$highest" = "$current" ] && [ "$current" != "$latest" ]; }; then
+            version="$current"
+          else
+            IFS=. read -r major minor patch <<< "$latest"
+            version="$major.$minor.$((patch + 1))"
+          fi
+          echo "CMakeLists.txt $current, latest release ${latest:-none} -> v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   windows:
     needs: version
@@ -52,6 +69,12 @@ jobs:
       GIGA_STRATA_JOBS: "4"
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set the release version
+        shell: pwsh
+        run: |
+          (Get-Content CMakeLists.txt) -replace '^project\(giga-strata VERSION [0-9.]+', 'project(giga-strata VERSION ${{ needs.version.outputs.version }}' | Set-Content CMakeLists.txt
+          Select-String -Path CMakeLists.txt -Pattern '^project\(giga-strata'
 
       - uses: actions/setup-python@v5
         with:
@@ -134,6 +157,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set the release version
+        run: |
+          perl -pi -e 's/^project\(giga-strata VERSION [0-9.]+/project(giga-strata VERSION ${{ needs.version.outputs.version }}/' CMakeLists.txt
+          grep '^project(giga-strata' CMakeLists.txt
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -201,6 +229,11 @@ jobs:
       QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set the release version
+        run: |
+          perl -pi -e 's/^project\(giga-strata VERSION [0-9.]+/project(giga-strata VERSION ${{ needs.version.outputs.version }}/' CMakeLists.txt
+          grep '^project(giga-strata' CMakeLists.txt
 
       - uses: actions/setup-python@v5
         with:
@@ -309,3 +342,16 @@ jobs:
           - **macOS (Apple silicon, macOS 14+)**: unzip and move Giga Strata.app to Applications. Metal server plus the MLX engine for MLX models. The app is not notarized: the first time, right-click it and choose Open.
           - **Linux x86-64**: the AppImage runs as is (chmod +x); the tar.gz holds the same files (run ./AppRun). CUDA 13 server; needs an NVIDIA driver with CUDA 13 support."
           gh release create "$tag" dist/* --title "Giga Strata $tag" --notes "$notes" --generate-notes --target "${{ github.sha }}"
+
+      # Pushes with the workflow token start no workflows, so this does not release again.
+      - name: Record the version in CMakeLists.txt on main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          version="${{ needs.version.outputs.version }}"
+          git fetch -q origin main && git checkout -q -B main origin/main
+          perl -pi -e "s/^project\(giga-strata VERSION [0-9.]+/project(giga-strata VERSION $version/" CMakeLists.txt
+          if git diff --quiet; then echo "CMakeLists.txt already at $version"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "release: v$version"
+          git push -q origin main
