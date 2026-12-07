@@ -18,6 +18,7 @@
 #include <QApplication>
 #include <QColor>
 #include <QDir>
+#include <QFileInfo>
 #include <QStandardPaths>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
@@ -88,6 +89,11 @@ int main(int argc, char *argv[]) {
 #endif
     const Paths paths = isBundled ? Paths::forDataRoot(dataRoot, logRoot)
                                   : Paths(Paths::findProjectRoot(applicationDirectory));
+    // The bundled .app's data root and log folder may not exist on first run, and neither
+    // SettingsFile::write nor the run-log writer creates them; make them now so the first save
+    // (e.g. the chosen model folder) succeeds.
+    QDir().mkpath(QFileInfo(paths.settingsFile()).absolutePath());
+    QDir().mkpath(paths.runLogDirectory());
     ShardCache shards;
     const LocalServerEnvironment serverEnvironment;
 #ifdef Q_OS_WIN
@@ -120,6 +126,9 @@ int main(int argc, char *argv[]) {
     ModelConfigStore::provide(&configs);
     LogModel log(nullptr);
     LogModel::provide(&log);
+    // A failed settings write must not be silent (it drops the user's model folders): surface it
+    // in the log drawer.
+    QObject::connect(&settings, &SettingsStore::errorOccurred, &log, &LogModel::appendMessage);
     PlannerRunner planner(configs, settings, planning, [&monitor] { return monitor.snapshot(); });
     PlannerRunner::provide(&planner);
     QObject::connect(&monitor, &MonitorController::readingChanged, &planner, &PlannerRunner::onHardwareChanged);

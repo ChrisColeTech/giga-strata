@@ -81,12 +81,14 @@ void ModelLibrary::addFolder(const QUrl &folder) {
     }
     current.append(path);
     m_settings.setModelFolders(current);
+    m_settings.commitModelFolders();
 }
 
 void ModelLibrary::removeFolder(const QString &folder) {
     QStringList current = folders();
     current.removeIf([&folder](const QString &path) { return path.compare(folder, Qt::CaseInsensitive) == 0; });
     m_settings.setModelFolders(current);
+    m_settings.commitModelFolders();
 }
 
 void ModelLibrary::rescan() {

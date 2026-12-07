@@ -1043,3 +1043,25 @@ verified except the tray close (needs a live window to confirm).
 Verified: bundle 161 MB, app and server both `minos 14.0`, server self-contained (system
 frameworks only) and reports `MTL0: Apple M2 Ultra (53084 MiB)`; `codesign --verify --deep
 --strict` OK.
+
+## 18. Persistence fixes (2026-12-06, second feedback round)
+
+The chosen model folder did not survive a relaunch. Two independent bugs, both in the settings
+path the mac port newly exercised (data root under `~/Library/Application Support`).
+
+1. **The data root was never created.** `SettingsFile::write` uses `QSaveFile`, which fails when
+   its parent directory does not exist, and nothing created
+   `~/Library/Application Support/giga-strata` on first run, so the first save failed silently
+   (the error signal was connected to no UI). `main.cpp` now `mkpath`s the settings file's parent
+   and the run-log directory at startup.
+2. **`model_folders` is a Settings-window key.** `flush()` deliberately strips unsaved window
+   keys, so a folder added outside the Settings Save button (the new Models-grid picker, or the
+   Settings rows) reached `m_document` but never the file. Worse, closing Settings calls
+   `discardSettings()`, which reverted `model_folders` to the empty saved snapshot and wiped it.
+   New `SettingsStore::commitModelFolders()` snapshots the folder list as saved and flushes;
+   `ModelLibrary::addFolder/removeFolder` call it, so folder changes persist at once. The
+   settings-write error is now surfaced in the log drawer.
+
+Verified by driving the app: with no data root, picking a folder wrote `launcher_settings.json`
+with it, opening then closing Settings kept it, and a relaunch loaded it (the model was scanned
+and the empty-state button was gone).

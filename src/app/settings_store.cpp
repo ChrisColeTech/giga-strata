@@ -241,6 +241,16 @@ void SettingsStore::setModelFolders(const QStringList &folders) {
     store(KEY_MODEL_FOLDERS, QJsonArray::fromStringList(folders));
 }
 
+void SettingsStore::commitModelFolders() {
+    // A folder change takes effect at once (the library rescans), so persist it now instead of
+    // waiting for the Settings window's Save: flush() strips any unsaved window key, so a folder
+    // added from the Models screen would otherwise never reach the file.
+    m_savedWindowValues.insert(KEY_MODEL_FOLDERS, m_document.value(KEY_MODEL_FOLDERS));
+    m_savedEffectiveValues.insert(KEY_MODEL_FOLDERS, QJsonArray::fromStringList(modelFolders()));
+    m_isDirty = true;
+    flush();
+}
+
 bool SettingsStore::serveOnLan() const {
     // Before the key existed the Python launcher's host decided it; its default was 0.0.0.0.
     const QJsonValue saved = m_document.value(KEY_SERVE_ON_LAN);
