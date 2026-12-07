@@ -25,7 +25,7 @@
 
 > [!IMPORTANT]
 > No models are included. Bring your own GGUF files (split sets, MTP drafts and vision projectors are found next to
-> them) or, on a Mac, MLX model folders such as LM Studio's.
+> them) or, on a Mac, MLX model folders.
 
 ## Key features
 
