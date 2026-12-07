@@ -119,7 +119,7 @@ void LaunchController::startServe(const QString &modelPath) {
     m_binary = m_context.build->binaryFor(m_settings.serverOverride());
     setState(State::Starting);
     if (!m_context.build->exists(m_binary)) {
-        fail(tr("llama-server was not found at %1. Rebuild the app with scripts\\build.bat, or choose a "
+        fail(tr("llama-server was not found at %1. Build it (scripts/build.sh) or choose a "
                         "llama-server in Settings.")
                  .arg(QDir::toNativeSeparators(m_binary)));
         return;
@@ -194,7 +194,8 @@ void LaunchController::onExited(quint32 exitCode) {
     for (const QString &line : ServerExit::launcherLines(exitCode)) {
         logMessage(line);
     }
-    const ServerOutcome outcome = ServerExit::interpret(exitCode, m_isStopRequested, m_process.summary());
+    const ServerOutcome outcome = ServerExit::interpret(exitCode, m_isStopRequested, m_process.summary(),
+                                                        m_process.exitStatus() == QProcess::CrashExit);
     if (outcome.isFailure) {
         fail(outcome.message);
     } else {

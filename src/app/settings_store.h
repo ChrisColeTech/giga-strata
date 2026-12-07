@@ -156,6 +156,9 @@ public:
     void setUsePerExpert(bool value) { store(KEY_PER_EXPERT, value); }
     void setUiSplitRatio(double value);
     void setModelFolders(const QStringList &folders);
+    // Persists model_folders at once (folder changes are live, not Settings-window Save-gated):
+    // ModelLibrary calls this after add/remove so the choice survives a relaunch.
+    void commitModelFolders();
     // Also sets host: 0.0.0.0 on the LAN, 127.0.0.1 for this PC only (05 section 6).
     void setServeOnLan(bool isOn);
     void setServerOverride(const QString &path) { store(KEY_SERVER_OVERRIDE, path); }

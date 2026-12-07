@@ -1,0 +1,97 @@
+name: CI
+
+# Builds and runs the full test suite (unit + golden parity) for every branch except main and
+# for every pull request, so a branch is verified before it is merged. main is covered by the
+# Release workflow, which also packages and publishes. No packaging or publishing here.
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push to the same branch cancels the previous run (push and PR runs share a group).
+concurrency:
+  group: ci-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      QT_VERSION: "6.8.3"
+      GIGA_STRATA_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tool venv (cmake, ninja, aqtinstall)
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python.exe -m pip install --disable-pip-version-check -q cmake==4.4.4 ninja==1.13.2 aqtinstall==3.3.0
+
+      - name: Cache Qt
+        uses: actions/cache@v4
+        with:
+          path: C:\Qt\${{ env.QT_VERSION }}
+          key: qt-${{ env.QT_VERSION }}-msvc2022_64
+
+      - name: Install Qt
+        shell: cmd
+        run: scripts\setup.bat
+
+      - name: Build release and run every test
+        shell: cmd
+        run: scripts\run-tests.bat release
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-windows
+          path: logs/
+
+  macos:
+    # macos-14 arm64 runners were retired; macos-15 is the current Apple Silicon image.
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      GIGA_STRATA_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The mac build scripts resolve cmake/ninja from Homebrew first, else PATH.
+      - name: Ensure cmake and ninja
+        run: brew install cmake ninja || true
+
+      - name: Tool venv (aqtinstall)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --disable-pip-version-check -q aqtinstall==3.3.0
+
+      - name: Cache Qt
+        uses: actions/cache@v4
+        with:
+          path: ~/Qt/6.8.3/macos
+          key: qt-6.8.3-clang_64
+
+      - name: Install Qt 6.8.3 (clang_64)
+        run: scripts/setup.sh
+
+      - name: Build release and run every test
+        run: scripts/run-tests.sh release
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-macos
+          path: logs/

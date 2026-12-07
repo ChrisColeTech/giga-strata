@@ -9,7 +9,11 @@
 #include <QFileInfo>
 #include <QJsonObject>
 
+#ifdef Q_OS_WIN
 #include <windows.h>
+#else
+#include <cstdio>
+#endif
 
 namespace {
 
@@ -26,9 +30,14 @@ bool equalsInt(const QJsonValue &value, qint64 expected) {
 
 // os.replace: the server cannot do this move itself on Windows while it holds the file open.
 bool replaceFile(const QString &from, const QString &to) {
+#ifdef Q_OS_WIN
     const std::wstring source = QDir::toNativeSeparators(from).toStdWString();
     const std::wstring target = QDir::toNativeSeparators(to).toStdWString();
     return MoveFileExW(source.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING) != FALSE;
+#else
+    // POSIX rename(2) replaces atomically, exactly like os.replace.
+    return ::rename(from.toUtf8().constData(), to.toUtf8().constData()) == 0;
+#endif
 }
 
 } // namespace

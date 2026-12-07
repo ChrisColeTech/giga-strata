@@ -71,7 +71,8 @@ QStringList serverArgs(const PlanRequest &request, const Plan &plan, int gpuCoun
     QStringList overrides;
     for (int gpu = 0; gpu < plan.gpuExpertLayers.size(); ++gpu) {
         if (!plan.gpuExpertLayers[gpu].isEmpty()) {
-            overrides.append(QStringLiteral("%1=CUDA%2").arg(layerRegex(plan.gpuExpertLayers[gpu])).arg(gpu));
+            overrides.append(
+                QStringLiteral("%1=%2%3").arg(layerRegex(plan.gpuExpertLayers[gpu]), plan.devicePrefix).arg(gpu));
         }
     }
     if (!plan.cpuExpertLayers.isEmpty()) {
@@ -194,6 +195,7 @@ Result<Plan> PlacementPlanner::plan(const PlanRequest &request, const HardwareSn
                            .arg(python_format::fixed(vramShare, 0)).arg(plan.cpuExpertLayers.size()).arg(gib(plan.ramTierBytes)));
     decideRamTier(request, hardware, plan);
 
+    plan.devicePrefix = gpuDevicePrefix(gpus.value());
     plan.args = serverArgs(request, plan, int(gpus.value().size()));
     if (!layout.stopTokenOverrides.isEmpty()) {
         plan.report.append(QStringLiteral("Stop tokens: model marks only <|endoftext|> as EOS; also stopping on <|user|> / <|observation|>"));

@@ -104,7 +104,7 @@ private slots:
             QCOMPARE(recording.logLines, expectedLines);
             UsageEnv::apply(recording, environment);
             const QJsonObject delta = expected.value(QStringLiteral("env_delta")).toObject();
-            for (const QString key : {QStringLiteral("LLAMA_MOE_USAGE_OUT"), QStringLiteral("LLAMA_MOE_USAGE_FLUSH")}) {
+            for (const QString &key : {QStringLiteral("LLAMA_MOE_USAGE_OUT"), QStringLiteral("LLAMA_MOE_USAGE_FLUSH")}) {
                 if (delta.contains(key)) {
                     QCOMPARE(environment.value(key), delta.value(key).toString());
                 }

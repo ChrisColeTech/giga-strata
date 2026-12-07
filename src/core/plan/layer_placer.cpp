@@ -60,6 +60,8 @@ Result<LayerPlacement> LayerPlacer::place(const ModelLayout &layout, const QVect
     }
     LayerPlacement placement;
     placement.layerCounts = layerCounts(layout.layerCount, budget);
+    // "CUDA" on NVIDIA, "MTL" on Metal; derived from the rows the caller injected (mac 5.4).
+    const QString prefix = gpuDevicePrefix(gpus);
     QVector<bool> isOnGpu(layout.layerCount, false);
     int start = 0;
     for (int gpu = 0; gpu < gpus.size(); ++gpu) {
@@ -68,9 +70,9 @@ Result<LayerPlacement> LayerPlacer::place(const ModelLayout &layout, const QVect
         const qint64 base = baseBytes(layout, kvBytes, start, count, isLast);
         const qint64 spare = budget[gpu] - base;
         if (spare < 0) {
-            placement.warnings.append(QStringLiteral("CUDA%1 (%2): attention/KV alone need %3 but only %4 is free. "
+            placement.warnings.append(QStringLiteral("%1%2 (%3): attention/KV alone need %4 but only %5 is free. "
                                                      "Lower the context size, micro-batch or margin.")
-                                          .arg(gpu).arg(gpus[gpu].name, gib(base), gib(budget[gpu])));
+                                          .arg(prefix).arg(gpu).arg(gpus[gpu].name, gib(base), gib(budget[gpu])));
         }
         QVector<int> chosen;
         qint64 used = 0;
@@ -82,9 +84,9 @@ Result<LayerPlacement> LayerPlacer::place(const ModelLayout &layout, const QVect
                 isOnGpu[layer] = true;
             }
         }
-        placement.lines.append(QStringLiteral("CUDA%1 %2: layers %3-%4, base %5 + experts of %6 layer(s) %7 / %8 usable "
-                                              "(compute buffer ~%9 reserved)")
-                                   .arg(gpu).arg(gpus[gpu].name).arg(start).arg(start + count - 1)
+        placement.lines.append(QStringLiteral("%1%2 %3: layers %4-%5, base %6 + experts of %7 layer(s) %8 / %9 usable "
+                                              "(compute buffer ~%10 reserved)")
+                                   .arg(prefix).arg(gpu).arg(gpus[gpu].name).arg(start).arg(start + count - 1)
                                    .arg(gib(base)).arg(chosen.size()).arg(gib(used), gib(budget[gpu]),
                                         gib(BufferModel::computeBufferBytes(layout, microBatch, isLast, contextSize))));
         placement.gpuExpertLayers.append(chosen);

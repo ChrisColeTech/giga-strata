@@ -36,7 +36,8 @@ No toolbar. The table fills the screen.
   right-click on any header offers Clear all filters. There is no separate search box.
 - No status badges in the table. Serving state appears only in the status bar.
 - With no model folder configured, the empty table holds one button, Add a model folder,
-  which opens the Settings window on its Models section.
+  which opens the native folder picker and adds the chosen folder to the library (owner,
+  2026-12-06: it previously opened the Settings window on its Models section).
 
 ### 2.2 Row actions
 

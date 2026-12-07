@@ -1,9 +1,9 @@
 #include "gguf/gguf_reader.h"
 
+#include "common/model_names.h"
 #include "gguf/model_source.h"
 #include "gguf/shard_cache.h"
 
-#include <QFileInfo>
 #include <QVariantList>
 
 #include <algorithm>
@@ -202,7 +202,8 @@ Result<GgufShard> GgufReader::read(const ModelSource &source, const QString &pat
 }
 
 Result<GgufShard> GgufReader::readUncached(const ModelSource &source, const QString &path, qint64 knownSize) {
-    const QString fileName = QFileInfo(path).fileName();
+    // Separator-agnostic: the recorded paths are Windows-shaped even on macOS (mac plan 10.2).
+    const QString fileName = ModelNames::baseName(path);
     const std::optional<qint64> fileSize = knownSize;
     // Headers run from a few KB to ~11 MB (tokenizer arrays); grow the prefix only when needed.
     for (qint64 want = FIRST_READ_BYTES;; want *= GROWTH_FACTOR) {

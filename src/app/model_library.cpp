@@ -81,12 +81,14 @@ void ModelLibrary::addFolder(const QUrl &folder) {
     }
     current.append(path);
     m_settings.setModelFolders(current);
+    m_settings.commitModelFolders();
 }
 
 void ModelLibrary::removeFolder(const QString &folder) {
     QStringList current = folders();
     current.removeIf([&folder](const QString &path) { return path.compare(folder, Qt::CaseInsensitive) == 0; });
     m_settings.setModelFolders(current);
+    m_settings.commitModelFolders();
 }
 
 void ModelLibrary::rescan() {
@@ -141,8 +143,15 @@ void ModelLibrary::clearFilters() {
 
 void ModelLibrary::revealInExplorer(const QString &path) {
     const QString native = QDir::toNativeSeparators(path);
-    if (!m_shell.startDetached(QStringLiteral("explorer.exe"), QStringLiteral("/select,\"%1\"").arg(native))) {
-        emit errorOccurred(translated("Could not open File Explorer at %1.").arg(native));
+#ifdef Q_OS_WIN
+    const QString program = QStringLiteral("explorer.exe");
+    const QStringList arguments{QStringLiteral("/select,\"%1\"").arg(native)};
+#else
+    const QString program = QStringLiteral("open");
+    const QStringList arguments{QStringLiteral("-R"), native};
+#endif
+    if (!m_shell.startDetached(program, arguments)) {
+        emit errorOccurred(translated("Could not open the file browser at %1.").arg(native));
     }
 }
 

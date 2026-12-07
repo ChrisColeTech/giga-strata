@@ -5,7 +5,9 @@
 #include <cstdio>
 #include <cstring>
 
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
 
 // Stands in for llama-server in LaunchController tests, so no test ever loads a model or touches
 // a GPU. `--help` prints every optional flag the launcher looks for. Otherwise it records its raw
@@ -22,12 +24,28 @@ void printHelp() {
                stdout);
 }
 
-void recordCommandLine() {
+void recordCommandLine(int argc, char *argv[]) {
     const QByteArray path = qgetenv("GIGA_STRATA_FAKE_ARGS");
     QFile out(QString::fromLocal8Bit(path));
-    if (!path.isEmpty() && out.open(QIODevice::WriteOnly)) {
-        out.write(QString::fromWCharArray(GetCommandLineW()).toUtf8());
+    if (path.isEmpty() || !out.open(QIODevice::WriteOnly)) {
+        return;
     }
+#ifdef Q_OS_WIN
+    // Windows reads the raw command line; argc/argv are unused there.
+    Q_UNUSED(argc);
+    Q_UNUSED(argv);
+    out.write(QString::fromWCharArray(GetCommandLineW()).toUtf8());
+#else
+    // POSIX passes argv as an array; join it the way the Windows command line would read.
+    QByteArray line;
+    for (int at = 0; at < argc; ++at) {
+        if (at > 0) {
+            line += ' ';
+        }
+        line += argv[at];
+    }
+    out.write(line);
+#endif
 }
 
 void printLog() {
@@ -52,7 +70,7 @@ int main(int argc, char *argv[]) {
             return 0;
         }
     }
-    recordCommandLine();
+    recordCommandLine(argc, argv);
     printLog();
     if (qgetenv("GIGA_STRATA_FAKE_HOLD") == "1") {
         for (;;) {

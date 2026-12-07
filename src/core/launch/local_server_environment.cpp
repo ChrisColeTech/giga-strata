@@ -4,6 +4,7 @@
 #include "common/model_names.h"
 #include "launch/hidden_process.h"
 
+#include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QProcess>
@@ -11,9 +12,13 @@
 
 #include <algorithm>
 
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
 
 namespace {
+
+#ifdef Q_OS_WIN
 
 const QString DEFAULT_PATHEXT = QStringLiteral(".COM;.EXE;.BAT;.CMD;.VBS;.JS;.WS;.MSC");
 
@@ -53,14 +58,21 @@ QStringList candidateNames(const QString &executableName) {
     return names;
 }
 
+#endif // Q_OS_WIN
+
 } // namespace
 
 QString LocalServerEnvironment::homeDirectory() const {
+#ifdef Q_OS_WIN
     const QString profile = qEnvironmentVariable("USERPROFILE");
     if (!profile.isEmpty()) {
         return profile;
     }
     return qEnvironmentVariable("HOMEDRIVE") + qEnvironmentVariable("HOMEPATH");
+#else
+    // os.path.expanduser("~"): $HOME, falling back to the password database.
+    return QDir::homePath();
+#endif
 }
 
 bool LocalServerEnvironment::exists(const QString &path) const {
@@ -83,6 +95,7 @@ QStringList LocalServerEnvironment::listDirectory(const QString &directory) cons
 }
 
 std::optional<QString> LocalServerEnvironment::findOnPath(const QString &executableName) const {
+#ifdef Q_OS_WIN
     if (executableName.contains(u'\\') || executableName.contains(u'/')) {
         return std::nullopt;
     }
@@ -115,6 +128,28 @@ std::optional<QString> LocalServerEnvironment::findOnPath(const QString &executa
         }
     }
     return std::nullopt;
+#else
+    // shutil.which on POSIX: split PATH on ':', no PATHEXT, bare name only, but honour the
+    // executable bit (D9: this is library code, not the app flow).
+    if (executableName.contains(u'/')) {
+        return std::nullopt;
+    }
+    if (!qEnvironmentVariableIsSet("PATH")) {
+        return std::nullopt;
+    }
+    QSet<QString> seen;
+    for (const QString &directory : qEnvironmentVariable("PATH").split(u':', Qt::SkipEmptyParts)) {
+        if (directory.isEmpty() || seen.contains(directory)) {
+            continue;
+        }
+        seen.insert(directory);
+        const QFileInfo info(QDir(directory).filePath(executableName));
+        if (info.exists() && !info.isDir() && info.isExecutable()) {
+            return info.absoluteFilePath();
+        }
+    }
+    return std::nullopt;
+#endif
 }
 
 QString LocalServerEnvironment::helpText(const QString &binary, const QProcessEnvironment &environment) const {

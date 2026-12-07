@@ -41,8 +41,8 @@ private:
             configs = std::make_unique<ModelConfigStore>(folder.filePath(QStringLiteral("configs")),
                                                          [] { return QVector<int>{0}; });
             ShellActions shell;
-            shell.startDetached = [this](const QString &program, const QString &arguments) {
-                started.append(program + u' ' + arguments);
+            shell.startDetached = [this](const QString &program, const QStringList &arguments) {
+                started.append(program + u' ' + arguments.join(u' '));
                 return true;
             };
             shell.openUrl = [this](const QUrl &url) {
@@ -109,7 +109,11 @@ private slots:
         World world;
         QVERIFY(world.scan());
         world.library->revealInExplorer(world.big);
+#ifdef Q_OS_WIN
         QCOMPARE(world.started, QStringList{QStringLiteral("explorer.exe /select,\"%1\"").arg(world.big)});
+#else
+        QCOMPARE(world.started, QStringList{QStringLiteral("open -R %1").arg(world.big)});
+#endif
         world.library->openConfigFile(world.big);
         QCOMPARE(world.opened, QList<QUrl>{QUrl::fromLocalFile(world.configs->configPath(world.big))});
         QVERIFY(QFile::exists(world.configs->configPath(world.big)));

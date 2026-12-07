@@ -2,6 +2,8 @@
 
 #include <QtTest>
 
+// The reference's normcase is lowercase + backslashes and dirname keeps the root separator, so
+// these hold on macOS too (a Windows drive path stays absolute; see path_key.cpp).
 class TestPathKey : public QObject {
     Q_OBJECT
 

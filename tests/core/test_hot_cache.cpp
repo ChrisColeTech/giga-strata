@@ -77,11 +77,12 @@ private slots:
         const QString kept = QStringLiteral("m-ABCDEF012345.moe-hot.txt");
         const QString other = QStringLiteral("other-0123456789ab.moe-hot.txt");
         const QStringList names{QStringLiteral("m-0123456789ab.moe-hot.txt"), kept, other};
+        const QDir directory(hotDirectory);
         for (const QString &name : names) {
-            QFile file(hotDirectory + u'\\' + name);
+            QFile file(directory.filePath(name));
             QVERIFY(file.open(QIODevice::WriteOnly));
         }
-        const QString current = hotDirectory + QStringLiteral("\\m-ffffffffffff.moe-hot.txt");
+        const QString current = directory.filePath(QStringLiteral("m-ffffffffffff.moe-hot.txt"));
         QVERIFY(HotCache::writeAndPrune(hotDirectory, QStringLiteral("N:\\x\\m.gguf"), current, "text\n").ok());
         QStringList left = QDir(hotDirectory).entryList(QDir::Files);
         left.sort();

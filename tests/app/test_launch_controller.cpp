@@ -27,10 +27,20 @@ class TestLaunchController : public QObject {
     Q_OBJECT
 
 private:
+#ifdef Q_OS_WIN
+    static constexpr const char *NO_SUCH_SERVER = "C:\\no-such-dir\\llama-server.exe";
+    static constexpr const char *NO_SUCH_SERVER_PREFIX = "llama-server was not found at C:\\no-such-dir";
+    static constexpr const char *FAKE_SERVER_SUFFIX = "/fake_server.exe";
+#else
+    static constexpr const char *NO_SUCH_SERVER = "/no-such-dir/llama-server";
+    static constexpr const char *NO_SUCH_SERVER_PREFIX = "llama-server was not found at /no-such-dir";
+    static constexpr const char *FAKE_SERVER_SUFFIX = "/fake_server";
+#endif
+
     struct World {
         QTemporaryDir folder;
         LocalServerEnvironment environment;
-        ServerBuild build{environment, QStringLiteral("C:\\no-such-dir\\llama-server.exe")};
+        ServerBuild build{environment, QString::fromLatin1(NO_SUCH_SERVER)};
         ShardCache shards;
         LogModel log{nullptr};
         std::unique_ptr<SettingsStore> settings;
@@ -42,7 +52,7 @@ private:
             model = SyntheticModel::write(folder.filePath(QStringLiteral("models/Test-MoE.gguf")),
                                           SyntheticModel::moe(QStringLiteral("testmoe"), 4));
             settings = std::make_unique<SettingsStore>(folder.filePath(QStringLiteral("launcher_settings.json")));
-            settings->setServerOverride(QCoreApplication::applicationDirPath() + QStringLiteral("/fake_server.exe"));
+            settings->setServerOverride(QCoreApplication::applicationDirPath() + QString::fromLatin1(FAKE_SERVER_SUFFIX));
             settings->setServeOnLan(false);
             settings->setPort(QStringLiteral("8123"));
             configs = std::make_unique<ModelConfigStore>(folder.filePath(QStringLiteral("configs")),
@@ -142,11 +152,16 @@ private slots:
     }
 
     void missingDllGetsTheHint() {
+#ifdef Q_OS_MACOS
+        QSKIP("0xC0000135 is a Windows NTSTATUS; Unix process exit codes are 8-bit, so the "
+              "fixture's code cannot survive. macOS reports a real missing dylib via dyld instead.");
+#else
         World world;
         replay("missing_dll_lmstudio.log", false, 0xC0000135);
         world.launcher->serve(world.model);
         QVERIFY(world.waitFor(LaunchController::State::Failed));
         QCOMPARE(world.launcher->failureReason(), ServerExit::missingDllHint());
+#endif
     }
 
     void serveReplacesTheRunningServer() {
@@ -175,7 +190,7 @@ private slots:
         world.settings->setServerOverride(QString());
         world.launcher->serve(world.model);
         QCOMPARE(world.launcher->state(), LaunchController::State::Failed);
-        QVERIFY(world.launcher->failureReason().startsWith(QStringLiteral("llama-server was not found at C:\\no-such-dir")));
+        QVERIFY(world.launcher->failureReason().startsWith(QString::fromLatin1(NO_SUCH_SERVER_PREFIX)));
         QCOMPARE(world.runLogs().size(), 1);
         QVERIFY(world.runLogText(world.runLogs()[0]).contains(QStringLiteral("[LAUNCHER] Failed: llama-server was not found")));
     }

@@ -15,15 +15,39 @@ QString codeText(quint32 exitCode) {
     return QString::number(exitCode);
 }
 
+#ifdef Q_OS_MACOS
+// A dyld failure ("Library not loaded: @rpath/libfoo.dylib") aborts the server before main.
+// The linked build is missing a library; ServerExit turns it into a sentence naming the loader.
+bool mentionsMissingLibrary(const LogSummary &summary) {
+    for (const QString &text : {summary.loadError, summary.startupError, summary.lastErrorLine}) {
+        if (text.contains(QStringLiteral("Library not loaded"), Qt::CaseInsensitive)
+            || text.contains(QStringLiteral("dyld:"), Qt::CaseInsensitive)) {
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
 } // namespace
 
-ServerOutcome ServerExit::interpret(quint32 exitCode, bool wasStopRequested, const LogSummary &summary) {
+ServerOutcome ServerExit::interpret(quint32 exitCode, bool wasStopRequested, const LogSummary &summary, bool isCrash) {
+#ifdef Q_OS_WIN
+    // isCrash is only set where QProcess reports a signal death (macOS); Windows uses NTSTATUS.
+    Q_UNUSED(isCrash);
+#endif
     if (exitCode == constants::EXIT_CODE_DLL_NOT_FOUND) {
         return {true, missingDllHint()};
     }
     if (wasStopRequested) {
         return {false, QStringLiteral("Server stopped.")};
     }
+#ifdef Q_OS_MACOS
+    if (mentionsMissingLibrary(summary)) {
+        return {true, QStringLiteral("The server could not start: a shared library it needs is missing. "
+                                     "Rebuild the server or check its dylib search paths.")};
+    }
+#endif
     if (!summary.loadError.isEmpty() || !summary.startupError.isEmpty()) {
         const QString reason = summary.loadError.isEmpty() ? summary.startupError : summary.loadError;
         return {true, QStringLiteral("The server could not load the model: %1").arg(reason)};
@@ -37,6 +61,15 @@ ServerOutcome ServerExit::interpret(quint32 exitCode, bool wasStopRequested, con
                                                  "0xC0000005). This build probably cannot load this file.")
                                 : QStringLiteral("The server crashed (access violation, 0xC0000005).")};
     }
+#ifdef Q_OS_MACOS
+    if (isCrash) {
+        // A Unix signal death (SIGSEGV/SIGABRT): QProcess::exitCode() is the signal number.
+        return {true, isLoading ? QStringLiteral("The server crashed while loading the model (signal %1). "
+                                                 "This build probably cannot load this file.")
+                                      .arg(exitCode)
+                                : QStringLiteral("The server crashed (signal %1).").arg(exitCode)};
+    }
+#endif
     if (exitCode == 0) {
         return {false, QStringLiteral("Server exited.")};
     }
@@ -55,6 +88,8 @@ QStringList ServerExit::launcherLines(quint32 exitCode) {
 }
 
 QString ServerExit::missingDllHint() {
+    // Kept byte-identical to the Python reference for golden parity (mac plan section 10.4); on
+    // macOS a real missing dylib is reported through mentionsMissingLibrary() instead.
     return QStringLiteral("Windows could not find a DLL the server needs (e.g. the CUDA runtime). Put the folder with "
                           "cudart64_*.dll on PATH or next to llama-server.exe.");
 }

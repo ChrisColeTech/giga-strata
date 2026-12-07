@@ -109,7 +109,7 @@ RowLayout {
                 readonly property real usedGb: (modelData.totalMib - modelData.freeMib) / 1024
                 readonly property real totalGb: modelData.totalMib / 1024
 
-                label: qsTr("GPU%1").arg(modelData.index)
+                label: SystemInfo.gpuLabel(modelData.index)
                 toolTipText: modelData.name
                 fraction: totalGb > 0 ? usedGb / totalGb : 0
                 fillColor: Theme.tierGpu[modelData.index % Theme.tierGpu.length]

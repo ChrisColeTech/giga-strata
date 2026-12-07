@@ -19,7 +19,7 @@ Workspace {
         PropertyRow {
             label: qsTr("Use a different llama-server")
             labelWidth: Theme.propertyLabelWideWidth
-            toolTipText: qsTr("Off runs the llama-server bundled with the app, the only build with every flag it uses.")
+            toolTipText: qsTr("Off runs the llama-server bundled with the app. On lets you pick a different llama-server file.")
             status: root.isOverrideOn ? "" : qsTr("bundled")
 
             Toggle {
@@ -29,6 +29,9 @@ Workspace {
                     root.isOverrideChosen = isOn
                     if (!isOn) {
                         SettingsStore.serverOverride = ""
+                    } else {
+                        // The field appears now; open its picker so the user picks at once.
+                        Qt.callLater(serverField.openPicker)
                     }
                 }
             }
@@ -41,9 +44,13 @@ Workspace {
             isControlWide: true
 
             PathField {
-                placeholderText: "llama-server.exe"
+                id: serverField
+                placeholderText: Qt.platform.os === "windows" ? qsTr("llama-server.exe") : qsTr("llama-server")
                 dialogTitle: qsTr("Locate a llama-server executable")
-                nameFilters: [qsTr("Executable files (*.exe)"), qsTr("All files (*)")]
+                // The mac llama-server has no extension, so a *.exe filter would hide every file.
+                nameFilters: Qt.platform.os === "windows"
+                             ? [qsTr("Executable files (*.exe)"), qsTr("All files (*)")]
+                             : [qsTr("All files (*)")]
                 fieldHeight: Theme.propertyControlHeight
                 text: root.overridePath
                 startFolder: SettingsStore.folderUrl(root.overridePath)

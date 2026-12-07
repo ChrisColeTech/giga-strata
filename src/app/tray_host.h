@@ -42,7 +42,16 @@ public:
     bool isServing() const { return m_isServing; }
     bool hasFailed() const { return m_hasFailed; }
     const QString &statusText() const { return m_statusText; }
-    bool shouldHideOnClose() const { return m_isServing && m_isKeepingServingInTray; }
+    bool shouldHideOnClose() const {
+#ifdef Q_OS_MACOS
+        // macOS idiom: the close button hides the window and the app stays in the menu bar;
+        // only an explicit Quit (⌘Q or the tray menu) exits (main.cpp also turns off
+        // quit-on-last-window-closed).
+        return true;
+#else
+        return m_isServing && m_isKeepingServingInTray;
+#endif
+    }
     bool shouldHideOnMinimize() const { return m_isMinimizingToTray; }
     const QMenu &menu() const { return m_menu; }
     const QSystemTrayIcon &trayIcon() const { return m_tray; }

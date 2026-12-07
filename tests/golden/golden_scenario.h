@@ -19,7 +19,12 @@
 #include <QJsonArray>
 #include <QJsonObject>
 
+#ifdef Q_OS_WIN
 #include <windows.h>
+#else
+#include <fcntl.h>
+#include <sys/stat.h>
+#endif
 
 // One scenario through the C++ Run path (README section 5), run in the current directory, which
 // the caller makes an empty scratch folder: the files_before are materialized there and the real
@@ -28,9 +33,32 @@ class GoldenScenario {
 public:
     GoldenScenario(const GoldenModels &models, const QString &usageFixtures) : m_models(models), m_usage(usageFixtures) {}
 
+    // Fixture paths are literal Windows strings (README section 1); Windows-only APIs treat '\'
+    // as a separator, so on macOS (where '\' is an ordinary character) the real filesystem
+    // operations translate to '/' at this boundary only, keeping the compared strings unchanged.
+    static QString localPath(const QString &path) {
+#ifdef Q_OS_WIN
+        return path;
+#else
+        return QString(path).replace(u'\\', u'/');
+#endif
+    }
+
+    // A real directory path that always carries a separator, so path_key::join keeps the native
+    // separator instead of falling back for a bare name like "moe_usage". Windows fixtures are
+    // already Windows-shaped, so they are left exactly as recorded.
+    static QString nativeDir(const QString &fixtureDir) {
+#ifdef Q_OS_WIN
+        return fixtureDir;
+#else
+        const QString path = localPath(fixtureDir);
+        return path.endsWith(u'/') ? path : path + u'/';
+#endif
+    }
+
     QJsonObject run(const QJsonObject &fixture) const {
         // the exporter resets the usage folder to empty before every scenario
-        QDir().mkpath(fixture.value(QStringLiteral("usage_dir")).toString());
+        QDir().mkpath(localPath(fixture.value(QStringLiteral("usage_dir")).toString()));
         materialize(fixture.value(QStringLiteral("files_before")).toArray());
         QJsonObject actual{{QStringLiteral("log"), QJsonArray()}};
         const auto settings = RunSettingsParser::parse(fixture.value(QStringLiteral("settings")).toObject().toVariantMap());
@@ -57,9 +85,11 @@ public:
         environment.usage = &usage;
         environment.hardware = hardware(fixture);
         environment.flags = flags;
+        // models_dir keys the virtual GoldenModelSource (Windows strings), so it is not translated;
+        // usage/hot dirs are real, so they are.
         environment.modelsDirectory = fixture.value(QStringLiteral("models_dir")).toString();
-        environment.usageDirectory = fixture.value(QStringLiteral("usage_dir")).toString();
-        environment.hotDirectory = fixture.value(QStringLiteral("hot_dir")).toString();
+        environment.usageDirectory = nativeDir(fixture.value(QStringLiteral("usage_dir")).toString());
+        environment.hotDirectory = nativeDir(fixture.value(QStringLiteral("hot_dir")).toString());
 
         RunPlan run = RunPlanner::plan(settings.value(), environment);
         log += run.logLines;
@@ -88,7 +118,7 @@ public:
         }
         const QString hotPath = run.hotPathToPrune;
         actual.insert(QStringLiteral("hot_path"), hotPath.isEmpty() ? QJsonValue() : ModelNames::baseName(hotPath));
-        actual.insert(QStringLiteral("hot_file_text"), hotPath.isEmpty() ? QJsonValue() : fileText(hotPath));
+        actual.insert(QStringLiteral("hot_file_text"), hotPath.isEmpty() ? QJsonValue() : fileText(localPath(hotPath)));
         actual.insert(QStringLiteral("log"), QJsonArray::fromStringList(log));
         actual.insert(QStringLiteral("error"), error.isEmpty() ? QJsonValue() : error);
         actual.insert(QStringLiteral("error_stage"), error.isEmpty() ? QJsonValue() : QStringLiteral("run_process"));
@@ -100,7 +130,7 @@ private:
     void materialize(const QJsonArray &files) const {
         for (const QJsonValue &value : files) {
             const QJsonObject file = value.toObject();
-            const QString path = file.value(QStringLiteral("path")).toString();
+            const QString path = localPath(file.value(QStringLiteral("path")).toString());
             QDir().mkpath(QFileInfo(path).path());
             QByteArray bytes = file.value(QStringLiteral("text")).toString().toUtf8();
             const QString profile = file.value(QStringLiteral("usage_profile")).toString();
@@ -122,6 +152,7 @@ private:
     // NTFS keeps 100 ns ticks; Qt's setFileTime only takes milliseconds, and the hot-cache key
     // hashes the full st_mtime_ns.
     static void setModifiedTime(const QString &path, qint64 nanoseconds) {
+#ifdef Q_OS_WIN
         constexpr qint64 EPOCH_TICKS = 116444736000000000;
         const qint64 ticks = nanoseconds / 100 + EPOCH_TICKS;
         FILETIME stamp{DWORD(ticks & 0xFFFFFFFF), DWORD(ticks >> 32)};
@@ -132,6 +163,15 @@ private:
             SetFileTime(handle, nullptr, nullptr, &stamp);
             CloseHandle(handle);
         }
+#else
+        // POSIX nanoseconds, with atime left untouched (mac plan section 10.2).
+        struct timespec times[2];
+        times[0].tv_sec = 0;
+        times[0].tv_nsec = UTIME_OMIT;
+        times[1].tv_sec = static_cast<time_t>(nanoseconds / 1000000000LL);
+        times[1].tv_nsec = static_cast<long>(nanoseconds % 1000000000LL);
+        utimensat(AT_FDCWD, path.toUtf8().constData(), times, 0);
+#endif
     }
 
     static QProcessEnvironment environmentBase(const QJsonObject &fixture) {
@@ -209,8 +249,8 @@ private:
     }
 
     static QJsonObject filesAfter(const QJsonObject &fixture) {
-        return {{QStringLiteral("usage_dir"), listing(fixture.value(QStringLiteral("usage_dir")).toString())},
-                {QStringLiteral("hot_dir"), listing(fixture.value(QStringLiteral("hot_dir")).toString())}};
+        return {{QStringLiteral("usage_dir"), listing(localPath(fixture.value(QStringLiteral("usage_dir")).toString()))},
+                {QStringLiteral("hot_dir"), listing(localPath(fixture.value(QStringLiteral("hot_dir")).toString()))}};
     }
 
     static QJsonValue listing(const QString &directory) {

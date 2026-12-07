@@ -20,7 +20,8 @@ PropertySection {
 
     PropertyRow {
         label: qsTr("GPUs")
-        toolTipText: qsTr("Included GPUs become CUDA0, CUDA1, ... in the order you include them.")
+        toolTipText: qsTr("Included GPUs become %1, %2, ... in the order you include them.")
+                         .arg(SystemInfo.deviceName(0)).arg(SystemInfo.deviceName(1))
         disabledReason: MonitorController.gpus.length > 0 ? "" : MonitorController.gpuError
 
         GpuChecks {

@@ -16,6 +16,9 @@ struct Plan {
     QString arch;
     QStringList report;
     QStringList warnings;
+    // Device-name prefix built into args ("CUDA" or "MTL"); command_builder reuses it for
+    // -devd / --mmproj-device (mac plan section 5.4).
+    QString devicePrefix = QStringLiteral("CUDA");
 
     // Placement detail (not in the Python Plan; derived from the same _place result).
     QVector<int> gpuLayerCounts;           // [counts] contiguous layers per selected GPU, in CUDA order

@@ -35,7 +35,7 @@ RowLayout {
                                                                        .arg((modelData.totalMib / 1024).toFixed(1))
 
             // "GPU0 5090": the model number alone keeps two GPUs on one line of a 420px panel.
-            text: qsTr("GPU%1 %2").arg(modelData.index).arg(String(modelData.shortName).split(" ").pop())
+            text: SystemInfo.gpuLabel(modelData.index) + " " + String(modelData.shortName).split(" ").pop()
             isTicked: cudaOrder >= 0
             // The first box lines up with the label column's controls, not with its hover inset.
             Layout.leftMargin: index === 0 ? -Theme.space3 : 0
@@ -43,7 +43,7 @@ RowLayout {
 
             ThemedToolTip {
                 visible: gpuBox.hovered
-                text: gpuBox.isTicked ? qsTr("%1 runs as CUDA%2; %3.").arg(gpuBox.modelData.name).arg(gpuBox.cudaOrder).arg(gpuBox.freeText)
+                text: gpuBox.isTicked ? qsTr("%1 runs as %2; %3.").arg(gpuBox.modelData.name, SystemInfo.deviceName(gpuBox.cudaOrder)).arg(gpuBox.freeText)
                                       : qsTr("%1 is not used; %2.").arg(gpuBox.modelData.name).arg(gpuBox.freeText)
             }
         }

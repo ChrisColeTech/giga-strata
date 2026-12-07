@@ -23,6 +23,32 @@ QJsonValue orNull(const QJsonValue &value) {
     return value.isUndefined() ? QJsonValue() : value;
 }
 
+// macOS has no '\' separator, so derived hot/usage paths come out with '/'. Both sides are folded
+// to '/' before comparison so the Windows-recorded expected values still match (mac plan 10.2).
+QJsonValue foldSeparators(const QJsonValue &value) {
+#ifdef Q_OS_MACOS
+    if (value.isString()) {
+        return QJsonValue(QString(value.toString()).replace(u'\\', u'/'));
+    }
+    if (value.isArray()) {
+        QJsonArray out;
+        for (const QJsonValue &item : value.toArray()) {
+            out.append(foldSeparators(item));
+        }
+        return out;
+    }
+    if (value.isObject()) {
+        QJsonObject out;
+        const QJsonObject object = value.toObject();
+        for (auto it = object.begin(); it != object.end(); ++it) {
+            out.insert(it.key(), foldSeparators(it.value()));
+        }
+        return out;
+    }
+#endif
+    return value;
+}
+
 QString shown(const QJsonValue &value) {
     if (value.isString()) {
         return value.toString().left(300);
@@ -93,8 +119,8 @@ private slots:
             QDir::setCurrent(startDirectory);
             exemptOsError(expected, actual);
             for (const QString &field : FIELDS) {
-                const QJsonValue want = orNull(expected.value(field));
-                const QJsonValue got = orNull(actual.value(field));
+                const QJsonValue want = foldSeparators(orNull(expected.value(field)));
+                const QJsonValue got = foldSeparators(orNull(actual.value(field)));
                 if (want != got) {
                     failures.append(id.toString() + u' ' + firstDifference(field, want, got));
                     break;

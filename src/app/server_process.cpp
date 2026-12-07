@@ -25,7 +25,14 @@ ServerProcess::~ServerProcess() {
 void ServerProcess::start(const AssembledLaunch &launch) {
     m_parser = LogParser();
     m_process.setProgram(launch.argv.value(0));
+#ifdef Q_OS_WIN
+    // CreateProcess takes one string, so Windows joins argv with list2cmdline quoting.
     m_process.setNativeArguments(CommandLine::join(launch.argv.mid(1)));
+#else
+    // POSIX passes argv as an array (mac plan section 8.1). CommandLine::join stays the display
+    // helper for the golden `[LAUNCHER] Executing command:` line.
+    m_process.setArguments(launch.argv.mid(1));
+#endif
     m_process.setProcessEnvironment(launch.environment);
     m_process.start();
 }

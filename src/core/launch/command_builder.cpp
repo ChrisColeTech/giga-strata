@@ -44,7 +44,8 @@ void appendSpeculation(const LaunchRequest &request, const Plan &plan, QStringLi
     }
     const bool isNgram = speculation->argsWithNgram && hasFlag(request, "ngram-mod");
     argv << QStringLiteral("-md") << *request.draftPath << QStringLiteral("-devd")
-         << QStringLiteral("CUDA%1").arg(request.gpuCount - 1) << QStringLiteral("-ngld") << QStringLiteral("999");
+         << QStringLiteral("%1%2").arg(plan.devicePrefix).arg(request.gpuCount - 1) << QStringLiteral("-ngld")
+         << QStringLiteral("999");
     argv += isNgram ? *speculation->argsWithNgram : speculation->args;
 }
 
@@ -77,7 +78,8 @@ LaunchCommand CommandBuilder::build(const LaunchRequest &request, const Plan &pl
     if (request.mmprojPath) {
         argv << QStringLiteral("--mmproj") << *request.mmprojPath;
         if (hasFlag(request, "--mmproj-device")) {
-            argv << QStringLiteral("--mmproj-device") << QStringLiteral("CUDA%1").arg(request.gpuCount - 1);
+            argv << QStringLiteral("--mmproj-device")
+                 << QStringLiteral("%1%2").arg(plan.devicePrefix).arg(request.gpuCount - 1);
         }
     }
     argv += request.extraArgs;

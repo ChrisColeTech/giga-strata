@@ -18,8 +18,11 @@ struct ServerOutcome {
 class ServerExit {
 public:
     // exitCode as Windows reports it (QProcess::exitCode() cast to quint32). wasStopRequested:
-    // the app killed it (Stop, quit), which always reads as a normal stop.
-    static ServerOutcome interpret(quint32 exitCode, bool wasStopRequested, const LogSummary &summary);
+    // the app killed it (Stop, quit), which always reads as a normal stop. isCrash is
+    // QProcess::exitStatus() == CrashExit (a Unix signal death); Windows never sets it, so it
+    // defaults off and leaves the NTSTATUS paths unchanged.
+    static ServerOutcome interpret(quint32 exitCode, bool wasStopRequested, const LogSummary &summary,
+                                   bool isCrash = false);
 
     // run_process's own lines after the exit, verbatim: "\n[LAUNCHER] Server exited with code N\n"
     // and, for 0xC0000135, the missing-DLL hint line.

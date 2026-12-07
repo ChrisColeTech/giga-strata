@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Builds every target, then deploys the Qt runtime into the .app so it runs on its own
+# (NFR-1), then stages the bundled llama-server (docs/05 section 7) when a fork is present.
+# Configures first if the build dir is empty.
+# Usage: scripts/build.sh [debug|release] [target]   (default: debug, all targets)
+# Logs:  logs/build_<config>.log, logs/deploy_<config>.log, logs/server_<config>.log
+# Fork:  GIGA_STRATA_FORK_DIR overrides <root>/third_party/llama.cpp-upstream (worktrees have none)
+set -uo pipefail
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=_env.sh
+source "$SCRIPT_DIR/_env.sh"
+
+CONFIG="${1:-debug}"
+TARGET="${2:-}"
+BUILD_DIR="$ROOT/build/$CONFIG"
+LOG="$LOGS/build_$CONFIG.log"
+: >"$LOG"
+
+if [ ! -f "$BUILD_DIR/build.ninja" ]; then
+    "$SCRIPT_DIR/configure.sh" "$CONFIG" || exit 1
+fi
+
+# A CMakeLists edit only reaches build.ninja when ninja regenerates it; do that before
+# asking it about targets, or new targets look undefined.
+"$NINJA" -C "$BUILD_DIR" build.ninja >"$LOGS/regenerate_$CONFIG.log" 2>&1
+if [ -n "$TARGET" ] && ! "$NINJA" -C "$BUILD_DIR" -t query "$TARGET" >/dev/null 2>&1; then
+    echo "[BUILD] FAILED - target \"$TARGET\" is not defined in build/$CONFIG"
+    exit 1
+fi
+
+if ! "$NINJA" -C "$BUILD_DIR" -j "$JOBS" $TARGET >"$LOG" 2>&1; then
+    echo "[BUILD] FAILED - \"$LOG\""
+    grep -iE "error|warning" "$LOG" | head -40
+    exit 1
+fi
+
+# A real run always prints "[n/m]" progress or "no work to do", so their absence is a failure.
+if ! grep -Eq '^\[[0-9]' "$LOG" && ! grep -q 'no work to do' "$LOG"; then
+    echo "[BUILD] FAILED - ninja did not run"
+    exit 1
+fi
+
+# R32 is about project-code compiler warnings. ld's "ignoring duplicate libraries" (CMake links
+# the static libs through both the app and its QML plugin) is not one of those.
+if grep 'warning:' "$LOG" | grep -qv 'ld: warning:'; then
+    echo "[BUILD] FAILED - warnings present (R32 requires warning-free) - \"$LOG\""
+    grep 'warning:' "$LOG" | grep -v 'ld: warning:' | head -20
+    exit 1
+fi
+echo "[BUILD] SUCCESS - $CONFIG - \"$LOG\""
+
+APP="$BUILD_DIR/bin/Giga Strata.app"
+if [ ! -d "$APP" ]; then
+    echo "[DEPLOY] SKIPPED - \"$APP\" not built yet"
+    exit 0
+fi
+if ! "$QT_DIR/bin/macdeployqt" "$APP" -qmldir="$ROOT/src/ui/qml" -always-overwrite \
+        >"$LOGS/deploy_$CONFIG.log" 2>&1; then
+    echo "[DEPLOY] FAILED - logs/deploy_$CONFIG.log"
+    tail -20 "$LOGS/deploy_$CONFIG.log"
+    exit 1
+fi
+echo "[DEPLOY] SUCCESS - \"$APP\" is self-contained - logs/deploy_$CONFIG.log"
+
+# Stage the llama-server before signing so the code seal covers it: anything added after
+# codesign invalidates the bundle signature (mac plan 9.1).
+"$SCRIPT_DIR/stage-server.sh" "$CONFIG" || exit $?
+
+# Ad-hoc sign so a copy to another Mac does not draw a Gatekeeper "damaged" prompt (mac plan 9.1).
+# A hybrid signature is fine for the owner's own machines; no Developer ID/notarization in v1.
+codesign --force --deep --sign - "$APP" >"$LOGS/sign_$CONFIG.log" 2>&1 || {
+    echo "[SIGN] FAILED - logs/sign_$CONFIG.log"; tail -10 "$LOGS/sign_$CONFIG.log"; exit 1;
+}
+echo "[SIGN] SUCCESS - ad-hoc signed \"$APP\" - logs/sign_$CONFIG.log"
+exit 0

@@ -10,7 +10,9 @@ class TestSingleInstance : public QObject {
 
 private slots:
     void secondClaimRaisesTheFirst() {
-        const QString key = QStringLiteral("giga-strata-test-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        // Short: a long name plus the temp dir exceeds the macOS Unix socket path limit (~104).
+        const QString key =
+            QStringLiteral("giga-strata-test-") + QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
         SingleInstance first(key);
         QSignalSpy activationSpy(&first, &SingleInstance::activationRequested);
         QVERIFY(first.claim());

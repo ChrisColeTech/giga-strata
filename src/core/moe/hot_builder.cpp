@@ -2,7 +2,10 @@
 
 // Optimized in every configuration: see giga_knapsack in src/core/CMakeLists.txt. Only speed
 // changes; the float operations and their order are the same, so results stay bit-identical.
+// MSVC pragma only; clang/GCC get -O2 from the giga_knapsack target instead.
+#ifdef _MSC_VER
 #pragma optimize("gt", on)
+#endif
 
 #include "common/constants.h"
 #include "gguf/model_layout.h"

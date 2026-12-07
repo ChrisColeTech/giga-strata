@@ -41,5 +41,13 @@ qt_add_resources(giga_app "app_icon"
 )
 target_include_directories(giga_app PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(giga_app PUBLIC giga_core Qt6::Gui Qt6::Qml Qt6::Concurrent Qt6::Widgets Qt6::Network
-                               PRIVATE Qt6::Svg dwmapi)
+                               PRIVATE Qt6::Svg)
+if(WIN32)
+    target_link_libraries(giga_app PRIVATE dwmapi)
+elseif(APPLE)
+    # AppKit is needed for the reduced-motion / activation helpers (mac plan section 4/5).
+    enable_language(OBJCXX)
+    target_sources(giga_app PRIVATE macos/system_info_macos.mm)
+    target_link_libraries(giga_app PRIVATE "-framework AppKit")
+endif()
 giga_strata_warnings(giga_app)
