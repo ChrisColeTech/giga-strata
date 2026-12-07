@@ -32,6 +32,10 @@ bool mentionsMissingLibrary(const LogSummary &summary) {
 } // namespace
 
 ServerOutcome ServerExit::interpret(quint32 exitCode, bool wasStopRequested, const LogSummary &summary, bool isCrash) {
+#ifdef Q_OS_WIN
+    // isCrash is only set where QProcess reports a signal death (macOS); Windows uses NTSTATUS.
+    Q_UNUSED(isCrash);
+#endif
     if (exitCode == constants::EXIT_CODE_DLL_NOT_FOUND) {
         return {true, missingDllHint()};
     }

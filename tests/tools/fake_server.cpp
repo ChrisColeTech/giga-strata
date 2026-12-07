@@ -31,6 +31,9 @@ void recordCommandLine(int argc, char *argv[]) {
         return;
     }
 #ifdef Q_OS_WIN
+    // Windows reads the raw command line; argc/argv are unused there.
+    Q_UNUSED(argc);
+    Q_UNUSED(argv);
     out.write(QString::fromWCharArray(GetCommandLineW()).toUtf8());
 #else
     // POSIX passes argv as an array; join it the way the Windows command line would read.
