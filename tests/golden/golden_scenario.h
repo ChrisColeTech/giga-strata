@@ -45,10 +45,15 @@ public:
     }
 
     // A real directory path that always carries a separator, so path_key::join keeps the native
-    // separator instead of falling back to '\' for a bare name like "moe_usage".
+    // separator instead of falling back for a bare name like "moe_usage". Windows fixtures are
+    // already Windows-shaped, so they are left exactly as recorded.
     static QString nativeDir(const QString &fixtureDir) {
+#ifdef Q_OS_WIN
+        return fixtureDir;
+#else
         const QString path = localPath(fixtureDir);
         return path.endsWith(u'/') ? path : path + u'/';
+#endif
     }
 
     QJsonObject run(const QJsonObject &fixture) const {

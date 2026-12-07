@@ -56,7 +56,8 @@ jobs:
           path: logs/
 
   macos:
-    runs-on: macos-14
+    # macos-14 arm64 runners were retired; macos-15 is the current Apple Silicon image.
+    runs-on: macos-15
     timeout-minutes: 90
     env:
       GIGA_STRATA_JOBS: "4"

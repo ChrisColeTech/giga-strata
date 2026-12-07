@@ -48,7 +48,13 @@ private slots:
         window.show();
         QCloseEvent close;
         QCoreApplication::sendEvent(&window, &close);
+#ifdef Q_OS_MACOS
+        // macOS idiom: closing the window hides it to the menu bar; only Quit exits.
+        QVERIFY(!close.isAccepted());
+        QVERIFY(!window.isVisible());
+#else
         QVERIFY(close.isAccepted());
+#endif
     }
 
     void closeHidesToTrayWhileServing() {
@@ -75,7 +81,12 @@ private slots:
         window.show();
         QCloseEvent close;
         QCoreApplication::sendEvent(&window, &close);
+#ifdef Q_OS_MACOS
+        // macOS hides on close regardless of the keep-serving preference.
+        QVERIFY(!close.isAccepted());
+#else
         QVERIFY(close.isAccepted());
+#endif
     }
 
     void minimizeHidesOnlyWhenPreferred() {
@@ -83,7 +94,10 @@ private slots:
         QVERIFY(!tray.shouldHideOnMinimize());
         tray.setHidePreferences(true, true);
         QVERIFY(tray.shouldHideOnMinimize());
+#ifndef Q_OS_MACOS
+        // On macOS close always hides, so this is not tied to the serving state.
         QVERIFY(!tray.shouldHideOnClose());
+#endif
         tray.setServing(true);
         QVERIFY(tray.shouldHideOnClose());
     }
