@@ -1,5 +1,6 @@
 #include "mlx/mlx_exit.h"
 
+#include <QDir>
 #include <QtTest>
 
 class TestMlxExit : public QObject {
@@ -32,8 +33,9 @@ private slots:
 
     void missingRuntimeNamesTheFix() {
         QVERIFY(MlxExit::missingRuntime(QString(), false).contains(QStringLiteral("build-mlx-runtime.sh")));
+        // The message shows the path with the platform's separators.
         QVERIFY(MlxExit::missingRuntime(QStringLiteral("/venv/bin/python"), true)
-                    .contains(QStringLiteral("/venv/bin/python")));
+                    .contains(QDir::toNativeSeparators(QStringLiteral("/venv/bin/python"))));
     }
 };
 
