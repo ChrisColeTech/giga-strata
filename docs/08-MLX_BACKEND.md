@@ -286,6 +286,18 @@ Built on branch `macos-review-fixes`, not pushed. Evidence per phase:
 | **M3** | Done | ctx 8K, KV 8-bit set in the config window and saved; prefill step 256 set in the saved config file (the form's number field could not be committed without synthetic keystrokes). Serve ran `--max-kv-size 8192 --kv-bits 8 --prefill-step-size 256`, and `/health` reported `configured_context_limit: 8192`. Fit line 9.5% under measured wired memory (section 5). GGUF-only options (memory split, GPUs, experts, advanced, MTP, projector) are hidden for MLX rows. `test_mlx_launch`, `test_mlx_fit` |
 | **M4** | Not started | Optional; skipped |
 
+**After release (v0.2.1): `/v1/models`.** mlx-vlm's own answer was the bare folder path (which
+exposed the home folder over Serve on LAN) with `loaded`/`reasoning_efforts`, plus anything in
+the Hugging Face cache. `giga_mlx_serve.py` now answers GET `/models` and `/v1/models` itself in
+llama-server's shape: `id` is the folder name; `owned_by`; `architecture` (text, plus image and
+video when the model has them); `meta` with `n_ctx` (`--max-kv-size`, else the training
+context), `n_ctx_train`, `n_vocab`, `n_embd`, `n_params` and `size`; and the Ollama-style
+`models` list with `capabilities` and `format: mlx`. Built once at start-up from `config.json`
+and the safetensors headers (no weights read). `n_params` unpacks quantized weights
+(32 / bits values per uint32, per-module bits). It is 494,032,768 for the Qwen2.5-0.5B, the
+published count, and 55.96B for the Qwen4-35B, whose 128 n-gram embedding shards per layer
+(~20B) are real parameters that the name leaves out.
+
 Tests: 51 pass (42 before: the 9 new are the seven core `test_mlx_*` tests, `test_mlx_library`
 and `test_mlx_launch_controller`). `golden_test` passes and is unchanged.
 
