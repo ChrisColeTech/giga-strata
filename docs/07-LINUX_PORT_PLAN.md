@@ -1,9 +1,10 @@
 # 07 — Linux Port Plan
 
-> Status: draft for review. Binding the same way `06` is: a phase is done only when its exit
-> gate (section 10) passes. Written on 2026-12-07 by reading `main` after the macOS port
-> (`06`, PR #1) and the `macos-review-fixes` branch, on a Mac. Nothing here has been built on
-> Linux yet: every unverified claim is marked **VERIFY**.
+> Status: L0 done, L1 and L3 implemented (verified headless in CI), L2 implemented (CUDA build
+> verified in CI, not yet on a GPU). Section 13 records what was built and what remains. Binding
+> the same way `06` is: a phase is done only when its exit gate (section 10) passes. Written on
+> 2026-12-07 on a Mac; Linux is verified by the `linux` CI job (ubuntu-22.04). Claims still
+> unverified are marked **VERIFY**.
 >
 > Like `06`, this moves an item out of `00-REQUIREMENTS.md` section 6's deferred list
 > ("macOS/Linux ports", `docs/00-REQUIREMENTS.md:149`).
@@ -252,3 +253,64 @@ Scripts and release:
 
 Q1 to Q6 in section 1. Until they are answered, L0 proceeds on the recommendations, since none
 of them change L0.
+
+## 13. Implementation status (2026-12-07, branch `macos-review-fixes`)
+
+Implemented on a Mac and verified by the `linux` job in `.github/workflows/ci.yml`
+(ubuntu-22.04, GCC 11, Qt 6.8.3 `linux_gcc_64`, offscreen). Windows and macOS stayed green in
+the same runs.
+
+| Phase | State | Evidence |
+|---|---|---|
+| **L0** | **Done.** Gate met | `linux` job: release build warning-free under `-Wall -Wextra -Werror`, 42/42 ctest including `golden_test` unchanged; `windows` and `macos` green |
+| **L1** | Implemented; headless parts verified | Unit tests below. The desktop gate (GNOME/KDE, X11/Wayland, tray, reveal) still needs a real session: **VERIFY** |
+| **L2** | Implemented; CUDA build verified in CI | On-demand `linux-cuda-server` job (Run workflow > `cuda_server`). Serving on a real NVIDIA GPU is not yet done: **VERIFY** |
+| **L3** | AppImage + tarball implemented and smoke-started; release job not added | `linux` job packages `Giga_Strata-0.2.0-x86_64.AppImage` and runs it offscreen for 15 s (still running = healthy). It is uploaded as the `appimage-linux` artifact. |
+
+**Changes made (section 2's table, as built):**
+
+- Explicit platform branches everywhere `#else` meant macOS: `system_info.cpp` (Linux fonts,
+  motion 1.0, no-op title bar; NVIDIA `GPU<n>`/`CUDA<n>` labels), `ram_info.cpp`
+  (`/proc/meminfo`, parser `RamInfo::meminfoBytes` tested on every host),
+  `local_model_source.cpp` (`st_mtim`).
+- **Found during the port, not in the plan:** the `nvidia-smi` probe set `CREATE_NO_WINDOW`
+  directly (Windows-only API); it now goes through `HiddenProcess`. Also, an AppImage mounts at
+  a new `/tmp/.mount_*` path each launch, which would have defeated the single-instance lock, so
+  the key now uses `$APPIMAGE` when set.
+- `ServerExit`: signal deaths and missing shared libraries (glibc text, or exit 127 before
+  loading) on all Unix. Tests: `missingSharedLibraryIsExplained`, `signalDeathIsACrash`.
+- `ServerEnv::forHost` (app launches and flag scraping): Windows is `build()`; Unix leaves PATH
+  alone and puts vendor folders on `LD_LIBRARY_PATH` / `DYLD_LIBRARY_PATH`. `build()` is still
+  the Python-exact reference, so `t-vendor-cuda12` stays byte-identical.
+  Test: `hostEnvironmentPutsVendorFoldersWhereTheLoaderLooks`.
+- `TrayHost`: on Linux, hide-on-close/minimize require `QSystemTrayIcon::isSystemTrayAvailable()`.
+  Test: `noTrayNeverHides`.
+- `ModelLibrary`: reveal via `dbus-send … FileManager1.ShowItems`, falling back to opening the
+  folder. Model folders compare case-sensitively on Linux. Tests: `rowActionsUseTheShell`,
+  `revealFallsBackToTheFolder`, `folderCaseFollowsThePlatform`.
+- `main.cpp`: Linux counts as installed under an AppImage or outside a checkout. Data goes to
+  `~/.local/share/giga-strata` and logs to `$XDG_STATE_HOME` (default
+  `~/.local/state/giga-strata/logs`).
+- Scripts: `_env.sh` branches on `uname` (Qt `gcc_64`, cmake/ninja from the venv); `setup.sh`
+  installs `linux_gcc_64`; `configure.sh` passes OSX flags on mac only; `build.sh` stages the
+  server into `bin/server` on Linux; `stage-server.sh` copies `.so`/`.so.N` siblings;
+  `start.sh` runs `bin/giga-strata`.
+- `build-server.sh` (Linux): `GGML_CUDA=ON`, `GGML_NATIVE=OFF`, archs
+  `86-real;89-real;120-real;120-virtual`. It copies `libcudart`/`libcublas`/`libcublasLt` beside
+  the binary with RPATH `$ORIGIN` (shape B from section 7) and fails if `ldd` shows anything but
+  glibc-family libraries, the driver (`libcuda`, `libnvidia-ml`) and those copies. CUDA builds
+  also need NVML headers (`cuda-nvml-dev`), which the CI job found.
+- `package-linux.sh`: linuxdeploy + Qt plugin, with xcb plus Wayland/offscreen platform plugins
+  when present, `packaging/giga-strata.desktop` and `assets/app-icon-256.png`. Output is an
+  AppImage and a `.tar.gz` of the same AppDir, and the script fails if the app still loads Qt
+  from the build machine.
+
+**Not done (next steps):**
+
+1. Run the desktop gate for L1 on a real Linux desktop (section 10).
+2. Serve dense, MoE and `--moe-hot` with the bundled CUDA server on an NVIDIA machine (L2 gate).
+3. Publish `llama-server-linux-x64-cuda13.tar.gz` under the shared server pin, then add `linux`
+   (and `macos`) jobs to `release.yml`. Not added yet: a release job would fail on `main` until
+   that asset exists.
+4. L4 (Vulkan) remains optional.
+
