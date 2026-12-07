@@ -2,7 +2,7 @@
   <a href="https://github.com/ChrisColeTech/giga-strata"><img src="docs/images/readme/banner.png" alt="Giga Strata" width="100%"></a>
 </p>
 
-<p align="center">Run 100 GB Mixture-of-Experts models on your own GPUs or Mac: Giga Strata plans where every part of the model goes, then serves it with llama.cpp, or with MLX on Apple silicon.</p>
+<p align="center">Giga Strata splits a model across GPU memory, system RAM and SSD so it runs even when it doesn't fit in VRAM, shows you the plan before anything loads, then serves it with llama.cpp, or with MLX on Apple silicon.</p>
 
 <p align="center">
   <a href="https://github.com/ChrisColeTech/giga-strata/releases/latest"><img src="https://img.shields.io/badge/Download-latest-4fc1a8" alt="Download"></a>
