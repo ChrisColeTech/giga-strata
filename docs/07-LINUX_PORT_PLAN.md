@@ -264,7 +264,7 @@ the same runs.
 |---|---|---|
 | **L0** | **Done.** Gate met | `linux` job: release build warning-free under `-Wall -Wextra -Werror`, 42/42 ctest including `golden_test` unchanged; `windows` and `macos` green |
 | **L1** | Implemented; headless parts verified | Unit tests below. The desktop gate (GNOME/KDE, X11/Wayland, tray, reveal) still needs a real session: **VERIFY** |
-| **L2** | Implemented; CUDA build verified in CI | On-demand `linux-cuda-server` job (Run workflow > `cuda_server`). Serving on a real NVIDIA GPU is not yet done: **VERIFY** |
+| **L2** | Implemented; CUDA build verified in CI | On-demand `linux-cuda-server` job (Run workflow > `cuda_server`), run 47734164206: fork `eb3d1b2` built with CUDA 13.1 in ~50 min. `ldd` resolves `libcudart`/`libcublas`/`libcublasLt.so.13` from beside the binary (`$ORIGIN`), and `libcuda.so.1` is the only unresolved library (the driver, absent on the runner). Staged into `bin/server` and packaged into the AppImage (artifact `appimage-linux-cuda`). Note `libcublasLt` alone is 542 MB. Serving on a real NVIDIA GPU is not yet done: **VERIFY** |
 | **L3** | AppImage + tarball implemented and smoke-started; release job not added | `linux` job packages `Giga_Strata-0.2.0-x86_64.AppImage` and runs it offscreen for 15 s (still running = healthy). It is uploaded as the `appimage-linux` artifact. |
 
 **Changes made (section 2's table, as built):**
