@@ -43,6 +43,25 @@ private slots:
         monitor.setPaused(true);
         QVERIFY(!monitor.isPaused());
     }
+
+#ifdef Q_OS_MACOS
+    // The planner budgets the whole working set (free == total) and a fixed RAM tier; the gauges
+    // must show live use instead (wired memory is never 0 on a running Mac).
+    void macGaugesShowLiveUseWhilePlanningStaysWhole() {
+        MonitorController monitor(HardwareProbe(QStringLiteral("giga-strata-no-such-llama-server")));
+        QSignalSpy readingSpy(&monitor, &MonitorController::readingChanged);
+        QVERIFY(readingSpy.wait(MonitorController::POLL_INTERVAL_MS * 3));
+        const std::optional<HardwareSnapshot> snapshot = monitor.snapshot();
+        QVERIFY(snapshot.has_value());
+        const Gpu &planned = snapshot->gpus.constFirst();
+        QCOMPARE(planned.freeMib, planned.totalMib);
+        const QVariantMap gauge = monitor.gpus().constFirst().toMap();
+        QCOMPARE(gauge.value(QStringLiteral("totalMib")).toDouble(), double(planned.totalMib));
+        QVERIFY(gauge.value(QStringLiteral("freeMib")).toDouble() < double(planned.totalMib));
+        QVERIFY(monitor.freeRamBytes() > 0);
+        QVERIFY(monitor.freeRamBytes() <= monitor.totalRamBytes());
+    }
+#endif
 };
 
 QTEST_GUILESS_MAIN(TestMonitorController)

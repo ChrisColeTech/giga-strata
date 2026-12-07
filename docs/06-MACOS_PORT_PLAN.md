@@ -1065,3 +1065,85 @@ path the mac port newly exercised (data root under `~/Library/Application Suppor
 Verified by driving the app: with no data root, picking a folder wrote `launcher_settings.json`
 with it, opening then closing Settings kept it, and a relaunch loaded it (the model was scanned
 and the empty-state button was gone).
+
+## 19. Post-merge review fixes (2026-12-07)
+
+A review of the merged port (PR #1) found four defects and two process gaps. Fixed on
+`macos-review-fixes`; 42/42 tests pass on this Mac (two new: `workingSetIsReadOnceAndCached`,
+`macGaugesShowLiveUseWhilePlanningStaysWhole`).
+
+1. **The monitor spawned `llama-server --list-devices` every second.** `MonitorController::poll`
+   calls `HardwareProbe::queryGpus()` each tick, and on mac that ran the server binary: a Metal
+   device enumeration per second, also while serving. The working set is fixed for a given
+   machine and binary, so `hardware_probe.cpp` now caches it per server build (absolute path +
+   size + mtime) for the process lifetime. A failed query is retried at most every 30 s. The
+   cache lock is held across the query so the monitor and Run's own reading never enumerate
+   twice. `fake_server` answers `--list-devices` and counts calls; the new test asserts three
+   probes start it once.
+2. **The gauges never moved.** Planning deliberately uses `freeMib == totalMib` (5.3 item 2) and
+   a constant RAM tier (5.3 "Budget subtlety"), and the gauges drew those same numbers, so the
+   Unified memory meter always read 0 used and the RAM meter a constant. `MonitorController` now
+   keeps two views: `snapshot()` (planner input) is unchanged, while the QML properties carry
+   gauge values. The Unified gauge shows **wired** memory (`host_statistics64` `wire_count`, new
+   `RamInfo::wiredBytes()`) against the working set. Metal's working-set cap is a wired-memory
+   cap (`iogpu.wired_limit_mb`), and resident model buffers are wired. The RAM gauge shows
+   available memory (`free + inactive + speculative`) against `hw.memsize`. Idle wired memory
+   (kernel, a few GB) reads as used, which is accurate. Windows is unchanged (both views are
+   identical there).
+3. **The bundled server only ran on M2 and newer.** The fork's CMake cache had `GGML_NATIVE=ON`,
+   which compiled the CPU kernels with `-mcpu=native+dotprod+i8mm`; M1 has no `i8mm`, so the
+   CPU paths could SIGILL there. New `scripts/build-server.sh` builds with `GGML_NATIVE=OFF` (plain
+   `-arch arm64`, the apple-m1 baseline) and fails if `-mcpu=native` survives in `build.ninja`.
+   The Metal kernels, which do the heavy lifting, are unaffected.
+4. **The probe binary was frozen at startup.** `main.cpp` resolved the probe program once, so
+   changing "Use a different llama-server" kept probing the old binary. A small locked
+   `ProbeProgram` holder now follows `SettingsStore::valuesChanged`; the monitor gets the new
+   probe through `MonitorController::setProbe`, and Run's worker-thread reading reads the holder.
+5. **First-exec timeout.** A freshly built or copied server's first run took 5.1 s (Gatekeeper's
+   scan; warm runs take 0.05 s), over the old 3 s limit, so the first reading fell back to
+   0.75 x RAM (48 GiB instead of 52 GiB) and the plan changed one poll later. The limits are now
+   5 s to start and 15 s to finish. Because of the cache (item 1) they are paid at most once.
+6. **No scripted fork build (7.3).** `scripts/build-server.sh` is the mac counterpart of the
+   Windows server build: it builds the checked-out fork (normally `giga-strata`), warns on
+   uncommitted changes, and verifies the binary links only `/usr/lib` and `/System/Library`.
+   Then `scripts/build.sh` stages it into the .app before signing. Verified: `eb3d1b237`
+   (giga-strata, the 946-commit upstream merge) builds, reports `--moe-hot` in `--help` and
+   `MTL0: Apple M2 Ultra (53084 MiB)`, and the signed bundle passes
+   `codesign --verify --deep --strict`.
+
+**Still open (not fixed here):**
+
+- **Server pins diverge.** The Windows release bundles `scripts/server-release.txt`
+  (`llama-server-19fa9cdebd5b`, pre-merge); a local mac build bundles whatever the fork has
+  checked out (now `eb3d1b237`). Publish a new server release from the merged fork and move
+  both platforms to one pin.
+- **No mac release asset.** `.github/workflows/release.yml` packages Windows only. Add a
+  `macos-15` job (build-server.sh, build.sh, zip the .app with `ditto -c -k --keepParent`).
+- **`--moe-hot` on Metal is unverified at runtime** (OPEN QUESTION 8). The flag builds and is
+  advertised; a serve with a usage-derived hot file on this Mac is the next check.
+
+### 19.1 Self-contained bundle (move to /Applications)
+
+The .app must keep working after being moved anywhere, on a Mac with no Qt, Homebrew or
+checkout. `scripts/build.sh` now runs a gate after staging the server and before signing. Every
+Mach-O in the bundle may load only `/usr/lib`, `/System/Library` or bundle-relative
+(`@rpath`/`@executable_path`/`@loader_path`) libraries, and may carry no absolute `LC_RPATH`.
+
+- **Found:** `macdeployqt` copies every Qt SQL driver, and Qt's prebuilt mimer/odbc/psql drivers
+  link `/usr/local/lib/libmimerapi.dylib`, `/usr/local/opt/libiodbc/...` and
+  `/Applications/Postgres.app/...`. The app uses no SQL, so a **plugin** with an outside
+  dependency is removed (logged to `logs/selfcontained_<config>.log`). Anything else with one
+  fails the build.
+- Dependency lines are read from `otool -L`'s tab-indented lines only. Qt's frameworks are
+  universal (x86_64 + arm64), so `otool` prints one unindented header per slice.
+- **Pitfall:** `macdeployqt -always-overwrite` does not restore plugins deleted from an existing
+  bundle. If a bundle has been hand-pruned, `rm -rf` the .app and rebuild.
+- The server is built with `-ffile-prefix-map`, so its assert strings no longer carry the
+  builder's home path (previously 307 occurrences).
+
+Verified: the app was copied with `ditto` outside the build tree and launched with
+`DYLD_PRINT_LIBRARIES=1 QT_DEBUG_PLUGINS=1`. 1203 images loaded, all from the copy (35) or the
+OS, with zero references to `~/Qt` or the checkout. Settings went to
+`~/Library/Application Support/giga-strata` and logs to `~/Library/Logs/giga-strata`. The copy's
+signature verifies (`codesign --verify --deep --strict`), and its server reports
+`MTL0: Apple M2 Ultra (53084 MiB)`. Bundle: 160 MB.

@@ -19,5 +19,9 @@ public:
     // twice (mac plan section 5.3 "Budget subtlety").
     static constexpr qint64 OS_RESERVE_BYTES = qint64(4) * 1024 * 1024 * 1024;
     static std::optional<qint64> ramTierBytes(qint64 gpuCapacityBytes);
+    // Wired (non-pageable) memory: Metal makes a resident model's buffers wired, and the Metal
+    // working set is a cap on wired memory, so this is what the "Unified memory" gauge shows as
+    // used. Includes the kernel's own wired pages (a few GB at idle). Display only, never planning.
+    static std::optional<qint64> wiredBytes();
 #endif
 };

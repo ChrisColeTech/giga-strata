@@ -89,4 +89,6 @@ target_link_libraries(fake_server PRIVATE Qt6::Core)
 giga_strata_warnings(fake_server)
 giga_strata_app_test(test_launch_controller app/test_launch_controller.cpp)
 add_dependencies(test_launch_controller fake_server)
+# The macOS probe reads the Metal working set from the fake's --list-devices.
+add_dependencies(test_hardware_probe fake_server)
 target_compile_definitions(test_launch_controller PRIVATE GIGA_STRATA_GOLDEN="${CMAKE_CURRENT_SOURCE_DIR}/golden")

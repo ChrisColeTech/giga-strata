@@ -17,6 +17,11 @@ class QQmlEngine;
 // Live GPU and RAM readings for the chips and gauges (FR-4.2). Polls every second on a worker
 // (R27); pauses while the window is minimized or hidden and stops for good on quit (R28). A poll
 // never overlaps the previous one, so a slow nvidia-smi cannot pile up processes.
+//
+// Two views of each reading: snapshot() is the planner's input; the Q_PROPERTYs are what the
+// gauges draw. They are identical on Windows. On macOS the planner budgets the whole Metal working
+// set and a fixed RAM tier (mac plan 5.3), which never move, so the gauges instead show wired
+// memory against the working set and the machine's available memory (mac plan 19).
 class MonitorController : public QObject {
     Q_OBJECT
     QML_ELEMENT
@@ -41,8 +46,8 @@ public:
     QVariantList gpus() const;
     const QString &gpuError() const { return m_reading.gpuError; }
     bool hasReading() const { return m_hasReading; }
-    bool hasRam() const { return m_reading.freeRamBytes.has_value() && m_reading.totalRamBytes.has_value(); }
-    double freeRamBytes() const { return static_cast<double>(m_reading.freeRamBytes.value_or(0)); }
+    bool hasRam() const { return m_reading.gaugeFreeRamBytes.has_value() && m_reading.totalRamBytes.has_value(); }
+    double freeRamBytes() const { return static_cast<double>(m_reading.gaugeFreeRamBytes.value_or(0)); }
     double totalRamBytes() const { return static_cast<double>(m_reading.totalRamBytes.value_or(0)); }
     bool isPaused() const { return m_isPaused; }
     // The latest reading as the planner's input (05 section 3); nullopt before the first one.
@@ -50,6 +55,9 @@ public:
 
 public slots:
     void setPaused(bool isPaused);
+    // Swaps the probe for the next poll (on mac it follows the Settings server override, whose
+    // --list-devices reports the Metal working set).
+    void setProbe(const HardwareProbe &probe);
     void stop();
 
 signals:
@@ -58,9 +66,11 @@ signals:
 
 private:
     struct Reading {
-        QVector<Gpu> gpus;
+        QVector<Gpu> gpus;      // planner input
+        QVector<Gpu> gaugeGpus; // what QML draws
         QString gpuError;
-        std::optional<qint64> freeRamBytes;
+        std::optional<qint64> freeRamBytes;      // planner input
+        std::optional<qint64> gaugeFreeRamBytes; // what QML draws
         std::optional<qint64> totalRamBytes;
     };
 

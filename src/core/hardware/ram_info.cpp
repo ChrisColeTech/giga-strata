@@ -25,6 +25,24 @@ std::optional<MEMORYSTATUSEX> memoryStatus() {
 
 #else
 
+std::optional<vm_statistics64_data_t> vmStatistics() {
+    vm_statistics64_data_t statistics{};
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&statistics), &count)
+        != KERN_SUCCESS) {
+        return std::nullopt;
+    }
+    return statistics;
+}
+
+std::optional<quint64> pageBytes() {
+    vm_size_t pageSize = 0;
+    if (host_page_size(mach_host_self(), &pageSize) != KERN_SUCCESS || pageSize == 0) {
+        return std::nullopt;
+    }
+    return quint64(pageSize);
+}
+
 std::optional<quint64> sysctlValue(const char *name) {
     quint64 value = 0;
     size_t size = sizeof(value);
@@ -45,19 +63,14 @@ std::optional<qint64> RamInfo::freeBytes() {
 #else
     // Python's psutil-adjacent "available": free + inactive + speculative, short of counting
     // file-backed and purgeable pages that a memory-hungry load will still reclaim.
-    vm_statistics64_data_t statistics{};
-    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
-    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&statistics), &count)
-        != KERN_SUCCESS) {
+    const std::optional<vm_statistics64_data_t> statistics = vmStatistics();
+    const std::optional<quint64> pageSize = pageBytes();
+    if (!statistics || !pageSize) {
         return std::nullopt;
     }
-    vm_size_t pageSize = 0;
-    if (host_page_size(mach_host_self(), &pageSize) != KERN_SUCCESS || pageSize == 0) {
-        return std::nullopt;
-    }
-    const quint64 pages = quint64(statistics.free_count) + quint64(statistics.inactive_count)
-                          + quint64(statistics.speculative_count);
-    return qint64(pages * quint64(pageSize));
+    const quint64 pages = quint64(statistics->free_count) + quint64(statistics->inactive_count)
+                          + quint64(statistics->speculative_count);
+    return qint64(pages * *pageSize);
 #endif
 }
 
@@ -78,5 +91,14 @@ std::optional<qint64> RamInfo::ramTierBytes(qint64 gpuCapacityBytes) {
         return std::nullopt;
     }
     return std::max<qint64>(*total - gpuCapacityBytes - OS_RESERVE_BYTES, 0);
+}
+
+std::optional<qint64> RamInfo::wiredBytes() {
+    const std::optional<vm_statistics64_data_t> statistics = vmStatistics();
+    const std::optional<quint64> pageSize = pageBytes();
+    if (!statistics || !pageSize) {
+        return std::nullopt;
+    }
+    return qint64(quint64(statistics->wire_count) * *pageSize);
 }
 #endif

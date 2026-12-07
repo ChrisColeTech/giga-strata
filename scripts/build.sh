@@ -66,6 +66,40 @@ echo "[DEPLOY] SUCCESS - \"$APP\" is self-contained - logs/deploy_$CONFIG.log"
 # codesign invalidates the bundle signature (mac plan 9.1).
 "$SCRIPT_DIR/stage-server.sh" "$CONFIG" || exit $?
 
+# Self-containment gate: the .app must run after being moved anywhere (e.g. /Applications) on a
+# Mac without Qt, Homebrew or this checkout. Every Mach-O may load only system libraries or
+# something inside the bundle (@rpath/@executable_path/@loader_path), and may carry no absolute
+# rpath. macdeployqt copies every Qt SQL driver, and Qt's builds of mimer/odbc/psql link
+# /usr/local and Postgres.app; the app uses no SQL, so a plugin with an outside dependency is
+# removed. Anything else that reaches outside fails the build.
+SELF_LOG="$LOGS/selfcontained_$CONFIG.log"
+: >"$SELF_LOG"
+OUTSIDE=0
+while IFS= read -r -d '' FILE; do
+    file "$FILE" | grep -q 'Mach-O' || continue
+    # Dependency lines are tab-indented; the unindented lines are "<file> (architecture x):"
+    # headers, one per slice of Qt's universal binaries.
+    DEPS="$(otool -L "$FILE" | grep $'^\t' | awk '{print $1}' | sort -u \
+        | grep -vE '^(/usr/lib/|/System/Library/|@rpath/|@executable_path/|@loader_path/)' || true)"
+    RPATHS="$(otool -l "$FILE" | awk '/cmd LC_RPATH/{getline; getline; print $2}' \
+        | grep -vE '^(@executable_path|@loader_path)' || true)"
+    [ -z "$DEPS$RPATHS" ] && continue
+    case "$FILE" in
+        "$APP/Contents/PlugIns/"*)
+            echo "removed plugin ${FILE#"$APP/"} (needs: $DEPS $RPATHS)" >>"$SELF_LOG"
+            rm -f "$FILE" ;;
+        *)
+            echo "OUTSIDE ${FILE#"$APP/"}: $DEPS $RPATHS" >>"$SELF_LOG"
+            OUTSIDE=1 ;;
+    esac
+done < <(find "$APP" -type f -print0)
+if [ "$OUTSIDE" -ne 0 ]; then
+    echo "[SELF-CONTAINED] FAILED - the bundle loads files from outside itself - logs/selfcontained_$CONFIG.log"
+    grep '^OUTSIDE' "$SELF_LOG" | head -20
+    exit 1
+fi
+echo "[SELF-CONTAINED] SUCCESS - $(grep -c '^removed' "$SELF_LOG") unusable plugin(s) removed - logs/selfcontained_$CONFIG.log"
+
 # Ad-hoc sign so a copy to another Mac does not draw a Gatekeeper "damaged" prompt (mac plan 9.1).
 # A hybrid signature is fine for the owner's own machines; no Developer ID/notarization in v1.
 codesign --force --deep --sign - "$APP" >"$LOGS/sign_$CONFIG.log" 2>&1 || {

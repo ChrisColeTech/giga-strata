@@ -19,6 +19,7 @@
 #include <QColor>
 #include <QDir>
 #include <QFileInfo>
+#include <QMutex>
 #include <QStandardPaths>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
@@ -50,6 +51,30 @@ QVector<int> detectedGpuIndices(const MonitorController &monitor) {
     }
     return indices;
 }
+
+// The program HardwareProbe runs: nvidia-smi on Windows, on mac the resolved llama-server (its
+// --list-devices reports the Metal working set). Set on the GUI thread when Settings change, read
+// by Run's hardware reading on a worker, hence the lock.
+class ProbeProgram {
+public:
+    QString get() const {
+        const QMutexLocker lock(&m_mutex);
+        return m_program;
+    }
+    // True when it changed.
+    bool set(const QString &program) {
+        const QMutexLocker lock(&m_mutex);
+        if (program == m_program) {
+            return false;
+        }
+        m_program = program;
+        return true;
+    }
+
+private:
+    mutable QMutex m_mutex;
+    QString m_program;
+};
 
 } // namespace
 
@@ -114,13 +139,22 @@ int main(int argc, char *argv[]) {
     SettingsStore::provide(&settings);
     // On mac the probe reads the Metal working set from the resolved server's --list-devices
     // (falling back to 0.75 x hw.memsize); Windows keeps nvidia-smi (mac plan section 5.3).
+    ProbeProgram probeProgram;
 #ifdef Q_OS_MACOS
-    const QString gpuProbeProgram = serverBuild.binaryFor(settings.serverOverride());
+    probeProgram.set(serverBuild.binaryFor(settings.serverOverride()));
 #else
-    const QString gpuProbeProgram = QStringLiteral("nvidia-smi");
+    probeProgram.set(QStringLiteral("nvidia-smi"));
 #endif
-    MonitorController monitor{HardwareProbe(gpuProbeProgram)};
+    MonitorController monitor{HardwareProbe(probeProgram.get())};
     MonitorController::provide(&monitor);
+#ifdef Q_OS_MACOS
+    // Follow "Use a different llama-server": a new binary may report a different working set.
+    QObject::connect(&settings, &SettingsStore::valuesChanged, &monitor, [&] {
+        if (probeProgram.set(serverBuild.binaryFor(settings.serverOverride()))) {
+            monitor.setProbe(HardwareProbe(probeProgram.get()));
+        }
+    });
+#endif
     ModelConfigStore configs(modelConfigDirectory(paths), [&monitor] { return detectedGpuIndices(monitor); });
     configs.migrate(settings.document());
     ModelConfigStore::provide(&configs);
@@ -136,7 +170,7 @@ int main(int argc, char *argv[]) {
     ModelLibrary::provide(&library);
     // Run takes its own reading: VRAM a just-stopped server held must count as free.
     LaunchController launcher(configs, settings, planning,
-                              [gpuProbeProgram] { return HardwareProbe(gpuProbeProgram).snapshot(); }, log,
+                              [&probeProgram] { return HardwareProbe(probeProgram.get()).snapshot(); }, log,
                               paths.runLogDirectory());
     LaunchController::provide(&launcher);
 
