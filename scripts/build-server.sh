@@ -76,17 +76,18 @@ if [ "$OS" = "Darwin" ]; then
         | grep -v -E '^(/usr/lib/|/System/Library/)' || true)"
 else
     # The CUDA runtime is not part of the driver: copy the libcudart/libcublas(Lt) the binary links
-    # next to it (stage-server.sh copies *.so.* siblings). libcuda.so.1 IS the driver and must
-    # come from the user's system, never from us.
+    # next to it (stage-server.sh copies *.so.* siblings). libcuda.so.1 and libnvidia-ml.so.1 ARE
+    # the driver and must come from the user's system, never from us.
     for library in $(ldd "$SERVER" | awk '/libcudart|libcublas/ {print $3}'); do
         cp -Lf "$library" "$BUILD_DIR/bin/" || { echo "[SERVER-BUILD] FAILED - copying $library"; exit 1; }
     done
     if command -v patchelf >/dev/null 2>&1; then
         patchelf --set-rpath '$ORIGIN' "$SERVER"
     fi
-    # Allowed: glibc/libstdc++/libgcc/libm/libgomp, the driver (libcuda), and the copied CUDA runtime.
+    # Allowed: glibc/libstdc++/libgcc/libm/libgomp, the driver (libcuda, libnvidia-ml), and the
+    # copied CUDA runtime.
     FOREIGN="$(ldd "$SERVER" | awk '{print $1, $3}' \
-        | grep -v -E '^(linux-vdso|/lib.*ld-linux|libc\.so|libm\.so|libdl\.so|libpthread\.so|librt\.so|libstdc\+\+\.so|libgcc_s\.so|libgomp\.so|libcuda\.so)' \
+        | grep -v -E '^(linux-vdso|/lib.*ld-linux|libc\.so|libm\.so|libdl\.so|libpthread\.so|librt\.so|libstdc\+\+\.so|libgcc_s\.so|libgomp\.so|libcuda\.so|libnvidia-ml\.so)' \
         | grep -v -F "$BUILD_DIR/bin/" | grep -v '^$' || true)"
 fi
 if [ -n "$FOREIGN" ]; then
