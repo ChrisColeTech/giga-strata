@@ -2,11 +2,23 @@
 
 #include "launch/command_line.h"
 #include "launch/hidden_process.h"
+#include "launch/log_parser.h"
+#include "mlx/mlx_log_parser.h"
 
 #include <QCoreApplication>
 #include <QDir>
 
-ServerProcess::ServerProcess(QObject *parent) : QObject(parent) {
+namespace {
+
+// uvicorn unloads the model and exits within a second (measured); a stuck one is killed.
+constexpr int MLX_STOP_GRACE_MS = 5000;
+
+} // namespace
+
+ServerProcess::ServerProcess(QObject *parent) : QObject(parent), m_parser(std::make_unique<LogParser>()) {
+    m_killTimer.setSingleShot(true);
+    m_killTimer.setInterval(MLX_STOP_GRACE_MS);
+    connect(&m_killTimer, &QTimer::timeout, &m_process, &QProcess::kill);
     m_process.setProcessChannelMode(QProcess::MergedChannels);
     HiddenProcess::configure(m_process);
     connect(&m_process, &QProcess::readyReadStandardOutput, this, &ServerProcess::readOutput);
@@ -17,13 +29,20 @@ ServerProcess::ServerProcess(QObject *parent) : QObject(parent) {
 ServerProcess::~ServerProcess() {
     if (isRunning()) {
         m_process.disconnect(this);
+        // Quitting while an MLX model is served: let it unload, but never hang the quit.
+        if (m_engine == Engine::Mlx) {
+            m_process.terminate();
+            m_process.waitForFinished(MLX_STOP_GRACE_MS);
+        }
         m_process.kill();
         m_process.waitForFinished();
     }
 }
 
-void ServerProcess::start(const AssembledLaunch &launch) {
-    m_parser = LogParser();
+void ServerProcess::start(const AssembledLaunch &launch, Engine engine) {
+    m_engine = engine;
+    m_parser = engine == Engine::Mlx ? std::unique_ptr<ServerLogParser>(std::make_unique<MlxLogParser>())
+                                     : std::unique_ptr<ServerLogParser>(std::make_unique<LogParser>());
     m_process.setProgram(launch.argv.value(0));
 #ifdef Q_OS_WIN
     // CreateProcess takes one string, so Windows joins argv with list2cmdline quoting.
@@ -37,10 +56,16 @@ void ServerProcess::start(const AssembledLaunch &launch) {
     m_process.start();
 }
 
-void ServerProcess::kill() {
-    if (isRunning()) {
-        m_process.kill();
+void ServerProcess::stop() {
+    if (!isRunning()) {
+        return;
     }
+    if (m_engine == Engine::Mlx) {
+        m_process.terminate();
+        m_killTimer.start();
+        return;
+    }
+    m_process.kill();
 }
 
 void ServerProcess::readOutput() {
@@ -48,14 +73,15 @@ void ServerProcess::readOutput() {
     if (!bytes.isEmpty()) {
         emit outputRead(bytes);
     }
-    for (const LogEvent &event : m_parser.feed(bytes)) {
+    for (const LogEvent &event : m_parser->feed(bytes)) {
         emit eventRead(event);
     }
 }
 
 void ServerProcess::onFinished(int exitCode) {
+    m_killTimer.stop();
     readOutput();
-    for (const LogEvent &event : m_parser.finish()) {
+    for (const LogEvent &event : m_parser->finish()) {
         emit eventRead(event);
     }
     emit exited(quint32(exitCode));

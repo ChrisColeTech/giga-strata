@@ -1,21 +1,15 @@
 #include "launch_controller.h"
 
-#include "launch_preparer.h"
 #include "log_model.h"
-#include "model_config_store.h"
-#include "server_build.h"
-#include "settings_store.h"
 #include "tray_host.h"
 
 #include "common/model_names.h"
-#include "launch/server_exit.h"
+#include "launch/run_planner.h"
+#include "mlx/mlx_exit.h"
 
 #include <QClipboard>
-#include <QDateTime>
-#include <QDir>
 #include <QGuiApplication>
 #include <QJSEngine>
-#include <QtConcurrent/QtConcurrentRun>
 
 #include <utility>
 
@@ -27,23 +21,34 @@ constexpr int UPTIME_TICK_MS = 1000;
 
 LaunchController::LaunchController(ModelConfigStore &configs, SettingsStore &settings, PlanningContext context,
                                    HardwareSource hardware, LogModel &log, QString runLogDirectory, QObject *parent)
-    : QObject(parent), m_configs(configs), m_settings(settings), m_context(std::move(context)),
-      m_hardware(std::move(hardware)), m_log(log), m_runLogDirectory(std::move(runLogDirectory)) {
+    : QObject(parent), m_log(log), m_runLog(log, std::move(runLogDirectory)),
+      m_starter(configs, settings, std::move(context), std::move(hardware), m_runLog) {
     m_uptimeTimer.setInterval(UPTIME_TICK_MS);
     connect(&m_uptimeTimer, &QTimer::timeout, this, [this] {
         m_uptimeSeconds = int(m_uptimeClock.elapsed() / 1000);
         emit uptimeChanged();
     });
-    connect(&m_planWatcher, &QFutureWatcher<PlanJobResult>::finished, this, &LaunchController::onPlanned);
-    connect(&m_process, &ServerProcess::outputRead, this, [this](const QByteArray &bytes) { m_runLog.appendRaw(bytes); });
+    connect(&m_starter, &RunStarter::prepared, this, &LaunchController::onPrepared);
+    connect(&m_starter, &RunStarter::failed, this, &LaunchController::failRun);
+    connect(&m_process, &ServerProcess::outputRead, this,
+            [this](const QByteArray &bytes) { m_runLog.raw(bytes); });
     connect(&m_process, &ServerProcess::eventRead, this, &LaunchController::onEvent);
     connect(&m_process, &ServerProcess::exited, this, &LaunchController::onExited);
     connect(&m_process, &ServerProcess::failedToStart, this, &LaunchController::fail);
+    connect(&m_health, &MlxHealthPoller::progressed, this, [this](int percent) {
+        m_loadProgress = percent;
+        setState(State::Loading);
+        emit stateChanged();
+    });
+    connect(&m_health, &MlxHealthPoller::ready, this, &LaunchController::onServing);
+    connect(&m_health, &MlxHealthPoller::failed, this, [this](const QString &reason) {
+        m_pendingFailure = reason;  // the engine outlives a failed preload; stop it, say why on exit
+        m_process.stop();
+    });
 }
 
 LaunchController::~LaunchController() {
-    m_planWatcher.waitForFinished();
-    closeRunLog(tr("[LAUNCHER] The app closed during the run; the server was stopped."));
+    m_runLog.close(tr("[LAUNCHER] The app closed during the run; the server was stopped."));
 }
 
 void LaunchController::provide(LaunchController *instance) {
@@ -81,13 +86,14 @@ void LaunchController::serve(const QString &modelPath) {
 void LaunchController::stop() {
     if (m_process.isRunning()) {
         m_isStopRequested = true;
+        m_health.stop();
         setState(State::Stopping);
-        m_process.kill();
+        m_process.stop();
         return;
     }
     if (m_state == State::Starting) {
-        ++m_serveGeneration;  // the plan in flight is dropped when it arrives
-        closeRunLog(tr("[LAUNCHER] Stopped before the server started."));
+        m_starter.cancel();  // the plan in flight is dropped when it arrives
+        m_runLog.close(tr("[LAUNCHER] Stopped before the server started."));
         setState(State::Stopped);
     }
 }
@@ -113,52 +119,26 @@ void LaunchController::startServe(const QString &modelPath) {
     m_modelPath = modelPath;
     m_modelName = ModelNames::modelStem(modelPath);
     emit modelChanged();
-    openRunLog();
+    m_runLog.open(m_modelPath);
     resetReadouts();
     m_isStopRequested = false;
-    m_binary = m_context.build->binaryFor(m_settings.serverOverride());
+    m_pendingFailure.clear();
     setState(State::Starting);
-    if (!m_context.build->exists(m_binary)) {
-        fail(tr("llama-server was not found at %1. Build it (scripts/build.sh) or choose a "
-                        "llama-server in Settings.")
-                 .arg(QDir::toNativeSeparators(m_binary)));
-        return;
-    }
-    const PlanJobInput input = PlanJob::input(
-        m_context, PlannerRunner::runValues(m_configs.load(modelPath), modelPath, m_settings), m_binary, true);
-    m_plannedGeneration = ++m_serveGeneration;
-    const HardwareSource hardware = m_hardware;
-    m_planWatcher.setFuture(QtConcurrent::run([input, hardware] {
-        PlanJobInput withHardware = input;
-        withHardware.hardware = hardware();
-        return PlanJob::run(withHardware);
-    }));
+    m_starter.start(modelPath);
 }
 
-void LaunchController::onPlanned() {
-    if (m_plannedGeneration != m_serveGeneration || m_state != State::Starting) {
+void LaunchController::onPrepared(const PreparedRun &run) {
+    if (m_state != State::Starting) {
         return;
     }
-    const PlanJobResult result = m_planWatcher.result();
-    for (const QString &line : result.run.logLines) {
-        logMessage(line);
+    for (const QString &line : run.launch.logLines) {
+        m_runLog.message(line);
     }
-    if (!result.run.ok()) {
-        // a settings error stops before planning logs anything, so its CRITICAL line is added here
-        failRun(result.error, !result.settings);
-        return;
+    m_url = run.url;
+    m_process.start(run.launch, run.engine);
+    if (run.engine == ServerProcess::Engine::Mlx) {
+        m_health.start(QUrl(run.healthUrl));
     }
-    const auto launch = LaunchPreparer::prepare(result, m_binary, *m_context.build, m_context.usageDirectory,
-                                                m_context.hotDirectory);
-    if (!launch.ok()) {
-        failRun(launch.error(), true);
-        return;
-    }
-    for (const QString &line : launch.value().logLines) {
-        logMessage(line);
-    }
-    m_url = LaunchPreparer::clientUrl(m_settings.serveOnLan(), result.settings->port);
-    m_process.start(launch.value());
 }
 
 void LaunchController::onEvent(const LogEvent &event) {
@@ -176,9 +156,7 @@ void LaunchController::onEvent(const LogEvent &event) {
         emit stateChanged();
         return;
     case LogEvent::Type::Listening:
-        m_uptimeClock.start();
-        m_uptimeTimer.start();
-        setState(State::Serving);
+        onServing();
         return;
     case LogEvent::Type::RequestTiming:
         (event.isPrompt ? m_promptTokensPerSecond : m_generationTokensPerSecond) = event.tokensPerSecond;
@@ -189,17 +167,23 @@ void LaunchController::onEvent(const LogEvent &event) {
     }
 }
 
+void LaunchController::onServing() {
+    m_uptimeClock.start();
+    m_uptimeTimer.start();
+    setState(State::Serving);
+}
+
 void LaunchController::onExited(quint32 exitCode) {
     m_uptimeTimer.stop();
+    m_health.stop();
     for (const QString &line : ServerExit::launcherLines(exitCode)) {
-        logMessage(line);
+        m_runLog.message(line);
     }
-    const ServerOutcome outcome = ServerExit::interpret(exitCode, m_isStopRequested, m_process.summary(),
-                                                        m_process.exitStatus() == QProcess::CrashExit);
+    const ServerOutcome outcome = outcomeOf(exitCode);
     if (outcome.isFailure) {
         fail(outcome.message);
     } else {
-        closeRunLog(m_isStopRequested ? tr("[LAUNCHER] Stopped.") : tr("[LAUNCHER] The server ended."));
+        m_runLog.close(m_isStopRequested ? tr("[LAUNCHER] Stopped.") : tr("[LAUNCHER] The server ended."));
         setState(State::Stopped);
     }
     if (!m_pendingModel.isEmpty()) {
@@ -208,47 +192,29 @@ void LaunchController::onExited(quint32 exitCode) {
     }
 }
 
+ServerOutcome LaunchController::outcomeOf(quint32 exitCode) const {
+    const bool isCrash = m_process.exitStatus() == QProcess::CrashExit;
+    if (m_process.engine() == ServerProcess::Engine::Llama) {
+        return ServerExit::interpret(exitCode, m_isStopRequested, m_process.summary(), isCrash);
+    }
+    if (!m_pendingFailure.isEmpty()) {
+        return {true, m_pendingFailure};
+    }
+    return MlxExit::interpret(exitCode, m_isStopRequested, m_process.summary(), isCrash);
+}
+
 void LaunchController::failRun(const QString &error, bool isLogged) {
     if (isLogged) {
-        logMessage(RunPlanner::criticalLine(error));
+        m_runLog.message(RunPlanner::criticalLine(error));
     }
     fail(error);
 }
 
 void LaunchController::fail(const QString &reason) {
     m_uptimeTimer.stop();
-    closeRunLog(tr("[LAUNCHER] Failed: %1").arg(reason));
+    m_runLog.close(tr("[LAUNCHER] Failed: %1").arg(reason));
     m_failureReason = reason;
     setState(State::Failed);
-}
-
-void LaunchController::logMessage(const QString &message) {
-    m_log.appendMessage(message);
-    m_runLog.appendText(message);
-}
-
-void LaunchController::openRunLog() {
-    m_runLog.close();
-    if (m_runLogDirectory.isEmpty()) {
-        return;
-    }
-    const QDateTime startedAt = QDateTime::currentDateTime();
-    const Result<void> opened = m_runLog.open(m_runLogDirectory, startedAt);
-    if (!opened.ok()) {
-        m_log.appendMessage(tr("[LAUNCHER] WARNING: %1 This run is not saved to a file.\n").arg(opened.error()));
-        return;
-    }
-    m_runLog.appendText(tr("[LAUNCHER] Run started %1 for %2")
-                            .arg(startedAt.toString(Qt::ISODate), QDir::toNativeSeparators(m_modelPath)));
-    logMessage(tr("[LAUNCHER] Log file: %1\n").arg(m_runLog.path()));
-}
-
-void LaunchController::closeRunLog(const QString &endLine) {
-    if (!m_runLog.isOpen()) {
-        return;
-    }
-    m_runLog.appendText(endLine);
-    m_runLog.close();
 }
 
 void LaunchController::setState(State state) {

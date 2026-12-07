@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Copies a self-built llama-server (and its sibling dylibs) into
-# build/<config>/bin/Giga Strata.app/Contents/MacOS/server with a BUILD_INFO.txt.
+# Copies a self-built llama-server (and its sibling shared libraries) into the folder the app
+# looks in, <app dir>/server, with a BUILD_INFO.txt:
+#   macOS  build/<config>/bin/Giga Strata.app/Contents/MacOS/server
+#   Linux  build/<config>/bin/server
 # Skips (exit 0) when no fork/binary is present, exactly as docs/03 does on Windows.
 # Usage: scripts/stage-server.sh [debug|release]
 # Fork:  GIGA_STRATA_FORK_DIR overrides <root>/third_party/llama.cpp-upstream
@@ -13,7 +15,11 @@ source "$SCRIPT_DIR/_env.sh"
 
 CONFIG="${1:-debug}"
 BUILD_DIR="$ROOT/build/$CONFIG"
-SERVER_DIR="$BUILD_DIR/bin/Giga Strata.app/Contents/MacOS/server"
+if [ "$OS" = "Darwin" ]; then
+    SERVER_DIR="$BUILD_DIR/bin/Giga Strata.app/Contents/MacOS/server"
+else
+    SERVER_DIR="$BUILD_DIR/bin/server"
+fi
 SERVER_LOG="$LOGS/server_$CONFIG.log"
 FORK="${GIGA_STRATA_FORK_DIR:-$ROOT/third_party/llama.cpp-upstream}"
 
@@ -46,10 +52,11 @@ mkdir -p "$SERVER_DIR"
 cp -f "$SERVER_BIN" "$SERVER_DIR/llama-server" >>"$SERVER_LOG" 2>&1 || {
     echo "[SERVER] FAILED - copying $SERVER_BIN failed - logs/server_$CONFIG.log"; exit 1;
 }
-# A self-built binary may link sibling dylibs; copy them when present.
-for dylib in "$(dirname "$SERVER_BIN")"/*.dylib; do
-    [ -e "$dylib" ] || continue
-    cp -f "$dylib" "$SERVER_DIR/" >>"$SERVER_LOG" 2>&1 || true
+# A self-built binary may link sibling libraries (.dylib on mac; .so and the CUDA runtime's
+# versioned .so.N on Linux); copy them when present, keeping symlinks as symlinks.
+for library in "$(dirname "$SERVER_BIN")"/*.dylib "$(dirname "$SERVER_BIN")"/*.so "$(dirname "$SERVER_BIN")"/*.so.*; do
+    [ -e "$library" ] || continue
+    cp -Pf "$library" "$SERVER_DIR/" >>"$SERVER_LOG" 2>&1 || true
 done
 
 {

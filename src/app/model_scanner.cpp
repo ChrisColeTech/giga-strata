@@ -91,7 +91,7 @@ std::optional<ModelEntry> entryFor(const ModelSource &source, const QString &pat
 } // namespace
 
 QVector<ModelEntry> ModelScanner::scan(const ModelSource &source, const QStringList &folders,
-                                       const QString &usageDirectory) {
+                                       const QString &usageDirectory, const MlxCatalog &mlx) {
     const QStringList files = candidates(source, folders);
     // A file some other model would speculate with is that model's draft, not a model of its own.
     QHash<QString, bool> hasDraft;
@@ -112,6 +112,11 @@ QVector<ModelEntry> ModelScanner::scan(const ModelSource &source, const QStringL
             entries.append(*entry);
         }
     }
+#ifdef Q_OS_MACOS
+    entries += MlxModelScanner::scan(source, folders, mlx);
+#else
+    Q_UNUSED(mlx);  // MLX runs on Apple silicon only; its folders are not rows elsewhere
+#endif
     return entries;
 }
 

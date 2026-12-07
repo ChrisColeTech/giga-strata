@@ -22,6 +22,8 @@ public:
         HasDraftRole,
         HasProjectorRole,
         HasUsageRole,
+        EngineRole,
+        UnsupportedReasonRole,
     };
 
     using QAbstractListModel::QAbstractListModel;

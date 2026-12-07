@@ -7,7 +7,8 @@ import GigaStrata.App
 // One model in the Models table (04 sections 2.1 and 2.2): its cells, then Serve, the gear (its
 // Model config window) and More (Copy identifier, Reveal in Explorer, Edit config.json, Delete as
 // the two-step), which a right-click anywhere on the row also opens, at the pointer.
-// No badges: serving state lives in the status bar only.
+// No badges: serving state lives in the status bar only. A model the MLX engine cannot run
+// (docs/08 section 3) stays listed but greyed out, its Serve disabled, the reason in a tooltip.
 Rectangle {
     id: root
 
@@ -19,14 +20,19 @@ Rectangle {
     required property int experts
     required property int files
     required property date modified
+    required property string engine
+    required property string unsupportedReason
     required property var columns
     property var widths: []
     property bool isNameFilling: true
     property real nameMinimumWidth: Theme.columnNameMinWidth
     property real nameMaximumWidth: Number.POSITIVE_INFINITY
 
+    readonly property bool isUnsupported: unsupportedReason !== ""
+    readonly property bool isMlx: engine === "MLX"
     readonly property var cellTexts: ({
         name: name,
+        engine: engine,
         type: type,
         quant: quant,
         sizeBytes: qsTr("%1 GB").arg((sizeBytes / (1024 * 1024 * 1024)).toFixed(1)),
@@ -43,6 +49,11 @@ Rectangle {
 
     HoverHandler {
         id: rowHover
+    }
+
+    ThemedToolTip {
+        visible: rowHover.hovered && root.isUnsupported
+        text: root.unsupportedReason
     }
 
     TapHandler {
@@ -67,7 +78,7 @@ Rectangle {
                 font.family: modelData.isNumber || modelData.role === "modified" ? Theme.monoFamily : Theme.uiFamily
                 font.pointSize: isName ? Theme.bodySize : Theme.captionSize
                 font.weight: isName ? Font.DemiBold : Font.Normal
-                color: isName ? Theme.text1 : Theme.text2
+                color: root.isUnsupported ? Theme.text3 : (isName ? Theme.text1 : Theme.text2)
                 elide: Text.ElideRight
                 horizontalAlignment: modelData.isNumber ? Text.AlignRight : Text.AlignLeft
                 Layout.fillWidth: isName
@@ -89,6 +100,7 @@ Rectangle {
             GhostButton {
                 text: qsTr("Serve")
                 iconName: "play"
+                enabled: !root.isUnsupported
                 toolTipText: qsTr("Serve %1, stopping any model that is serving").arg(root.name)
                 onClicked: LaunchController.serve(root.path)
             }
@@ -130,7 +142,8 @@ Rectangle {
         ArmedMenuItem {
             id: armedDelete
             text: qsTr("Delete")
-            armedText: root.files === 1 ? qsTr("Delete %1? (1 file)").arg(root.name)
+            armedText: root.isMlx ? qsTr("Move the %1 folder to the Trash?").arg(root.name)
+                     : root.files === 1 ? qsTr("Delete %1? (1 file)").arg(root.name)
                                         : qsTr("Delete %1? (%2 files)").arg(root.name).arg(root.files)
             width: parent ? parent.width : implicitWidth
             onConfirmed: {

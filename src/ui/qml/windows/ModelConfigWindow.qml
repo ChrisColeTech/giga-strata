@@ -22,12 +22,22 @@ ChildWindow {
     function infoLine(): string {
         const sizeGb = (Number(root.info.sizeBytes ?? 0) / (1024 * 1024 * 1024)).toFixed(1)
         const files = Number(root.info.files ?? 1)
+        const experts = Number(root.info.experts ?? 0) > 0 ? qsTr("%1 experts").arg(Number(root.info.experts))
+                                                           : qsTr("dense")
+        const fileCount = files === 1 ? qsTr("1 file") : qsTr("%1 files").arg(files)
+        if (root.info.engine === "MLX") {
+            // An MLX folder (docs/08 section 5): no GGUF layout, MTP draft or projector file.
+            return [String(root.info.type ?? ""), String(root.info.quant ?? ""), experts,
+                    qsTr("%1 GB").arg(sizeGb), fileCount,
+                    root.info.hasVision ? qsTr("vision") : qsTr("text only")]
+                .filter(part => part !== "").join("  ·  ")
+        }
         const parts = [
             String(root.info.type ?? ""),
             qsTr("%1 layers").arg(Number(root.info.layers ?? 0)),
-            Number(root.info.experts ?? 0) > 0 ? qsTr("%1 experts").arg(Number(root.info.experts)) : qsTr("dense"),
+            experts,
             qsTr("%1 GB").arg(sizeGb),
-            files === 1 ? qsTr("1 file") : qsTr("%1 files").arg(files),
+            fileCount,
             String(root.info.draftPath ?? "") !== "" ? qsTr("MTP draft found") : qsTr("no MTP draft"),
             String(root.info.projectorPath ?? "") !== "" ? qsTr("vision projector found") : qsTr("no vision projector")
         ]

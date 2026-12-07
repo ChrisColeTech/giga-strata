@@ -74,6 +74,17 @@ qt_add_library(giga_core STATIC
     launch/run_planner.h launch/run_planner.cpp
     launch/launch_assembler.h launch/launch_assembler.cpp
     launch/run_log_file.h launch/run_log_file.cpp
+    launch/server_log_parser.h
+    # MLX engine (docs/08): discovery, launch, log, health and fit. QtCore only like the rest, so
+    # it builds and is tested everywhere; only the macOS app uses it.
+    mlx/mlx_model_info.h
+    mlx/mlx_model_reader.h mlx/mlx_model_reader.cpp
+    mlx/mlx_support.h mlx/mlx_support.cpp
+    mlx/mlx_health.h mlx/mlx_health.cpp
+    mlx/mlx_log_parser.h mlx/mlx_log_parser.cpp
+    mlx/mlx_launch.h mlx/mlx_launch.cpp
+    mlx/mlx_exit.h mlx/mlx_exit.cpp
+    mlx/mlx_fit.h mlx/mlx_fit.cpp
 )
 target_include_directories(giga_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(giga_core PUBLIC Qt6::Core)

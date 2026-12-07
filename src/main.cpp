@@ -4,6 +4,7 @@
 #include "launch/local_server_environment.h"
 #include "launch_controller.h"
 #include "log_model.h"
+#include "mlx_runtime.h"
 #include "model_config_store.h"
 #include "model_library.h"
 #include "monitor_controller.h"
@@ -19,6 +20,7 @@
 #include <QColor>
 #include <QDir>
 #include <QFileInfo>
+#include <QMutex>
 #include <QStandardPaths>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
@@ -51,6 +53,30 @@ QVector<int> detectedGpuIndices(const MonitorController &monitor) {
     return indices;
 }
 
+// The program HardwareProbe runs: nvidia-smi on Windows, on mac the resolved llama-server (its
+// --list-devices reports the Metal working set). Set on the GUI thread when Settings change, read
+// by Run's hardware reading on a worker, hence the lock.
+class ProbeProgram {
+public:
+    QString get() const {
+        const QMutexLocker lock(&m_mutex);
+        return m_program;
+    }
+    // True when it changed.
+    bool set(const QString &program) {
+        const QMutexLocker lock(&m_mutex);
+        if (program == m_program) {
+            return false;
+        }
+        m_program = program;
+        return true;
+    }
+
+private:
+    mutable QMutex m_mutex;
+    QString m_program;
+};
+
 } // namespace
 
 // Composition root (R9): every controller is built here with its real dependencies and handed
@@ -67,7 +93,11 @@ int main(int argc, char *argv[]) {
 #endif
 
     // FR-6.3: checked before anything else loads, so a second launch exits within milliseconds.
-    SingleInstance singleInstance(SingleInstance::keyForInstallation(QCoreApplication::applicationDirPath()));
+    // An AppImage mounts at a new /tmp/.mount_* folder on every launch, so its own file is the
+    // installation identity there (linux plan section 8).
+    const QString appImage = qEnvironmentVariable("APPIMAGE");
+    SingleInstance singleInstance(
+        SingleInstance::keyForInstallation(appImage.isEmpty() ? QCoreApplication::applicationDirPath() : appImage));
     if (!singleInstance.claim()) {
         return 0;
     }
@@ -76,14 +106,24 @@ int main(int argc, char *argv[]) {
     // QStandardPaths; a checkout keeps the project-root layout (mac plan section 6).
     const QString applicationDirectory = QCoreApplication::applicationDirPath();
     bool isBundled = false;
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS)
     isBundled = applicationDirectory.endsWith(QStringLiteral("/Contents/MacOS"));
+#elif defined(Q_OS_LINUX)
+    // An AppImage (read-only mount) or an install outside a checkout (linux plan section 6).
+    const QString checkout = Paths::findProjectRoot(applicationDirectory);
+    isBundled = qEnvironmentVariableIsSet("APPIMAGE")
+                || !QFileInfo::exists(QDir(checkout).filePath(QStringLiteral("src/main.cpp")));
 #endif
+    // ~/Library/Application Support/giga-strata on macOS, $XDG_DATA_HOME/giga-strata on Linux.
     const QString dataRoot =
         QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/giga-strata");
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS)
     // Qt has no log-location enum; macOS convention is ~/Library/Logs.
     const QString logRoot = QDir::homePath() + QStringLiteral("/Library/Logs/giga-strata");
+#elif defined(Q_OS_LINUX)
+    // XDG keeps logs as state: $XDG_STATE_HOME, default ~/.local/state (Qt has no enum for it).
+    const QString stateHome = qEnvironmentVariable("XDG_STATE_HOME", QDir::homePath() + QStringLiteral("/.local/state"));
+    const QString logRoot = stateHome + QStringLiteral("/giga-strata/logs");
 #else
     const QString logRoot = dataRoot + QStringLiteral("/logs");
 #endif
@@ -103,8 +143,17 @@ int main(int argc, char *argv[]) {
 #endif
     ServerBuild serverBuild(serverEnvironment,
                             QDir::toNativeSeparators(QDir(applicationDirectory).filePath(bundledServer)));
+#ifdef Q_OS_MACOS
+    // MLX models (docs/08): Contents/Resources holds the runtime and its launcher script.
+    const QDir resources(QDir(applicationDirectory).filePath(QStringLiteral("../Resources")));
+    MlxRuntime mlxRuntime(QDir::cleanPath(resources.filePath(QStringLiteral("mlx-runtime/bin/python3"))),
+                          QDir::cleanPath(resources.filePath(QStringLiteral("giga_mlx_serve.py"))));
+    MlxRuntime *mlx = &mlxRuntime;
+#else
+    MlxRuntime *mlx = nullptr;  // MLX runs on Apple silicon only
+#endif
     const PlanningContext planning{&serverBuild, &shards, paths.modelsDirectory(), paths.usageDirectory(),
-                                   paths.hotDirectory()};
+                                   paths.hotDirectory(), mlx};
 
     SystemInfo systemInfo(nullptr);
     SystemInfo::provide(&systemInfo);
@@ -114,13 +163,22 @@ int main(int argc, char *argv[]) {
     SettingsStore::provide(&settings);
     // On mac the probe reads the Metal working set from the resolved server's --list-devices
     // (falling back to 0.75 x hw.memsize); Windows keeps nvidia-smi (mac plan section 5.3).
+    ProbeProgram probeProgram;
 #ifdef Q_OS_MACOS
-    const QString gpuProbeProgram = serverBuild.binaryFor(settings.serverOverride());
+    probeProgram.set(serverBuild.binaryFor(settings.serverOverride()));
 #else
-    const QString gpuProbeProgram = QStringLiteral("nvidia-smi");
+    probeProgram.set(QStringLiteral("nvidia-smi"));
 #endif
-    MonitorController monitor{HardwareProbe(gpuProbeProgram)};
+    MonitorController monitor{HardwareProbe(probeProgram.get())};
     MonitorController::provide(&monitor);
+#ifdef Q_OS_MACOS
+    // Follow "Use a different llama-server": a new binary may report a different working set.
+    QObject::connect(&settings, &SettingsStore::valuesChanged, &monitor, [&] {
+        if (probeProgram.set(serverBuild.binaryFor(settings.serverOverride()))) {
+            monitor.setProbe(HardwareProbe(probeProgram.get()));
+        }
+    });
+#endif
     ModelConfigStore configs(modelConfigDirectory(paths), [&monitor] { return detectedGpuIndices(monitor); });
     configs.migrate(settings.document());
     ModelConfigStore::provide(&configs);
@@ -132,11 +190,11 @@ int main(int argc, char *argv[]) {
     PlannerRunner planner(configs, settings, planning, [&monitor] { return monitor.snapshot(); });
     PlannerRunner::provide(&planner);
     QObject::connect(&monitor, &MonitorController::readingChanged, &planner, &PlannerRunner::onHardwareChanged);
-    ModelLibrary library(settings, configs, paths.usageDirectory(), ShellActions::system());
+    ModelLibrary library(settings, configs, paths.usageDirectory(), ShellActions::system(), mlx);
     ModelLibrary::provide(&library);
     // Run takes its own reading: VRAM a just-stopped server held must count as free.
     LaunchController launcher(configs, settings, planning,
-                              [gpuProbeProgram] { return HardwareProbe(gpuProbeProgram).snapshot(); }, log,
+                              [&probeProgram] { return HardwareProbe(probeProgram.get()).snapshot(); }, log,
                               paths.runLogDirectory());
     LaunchController::provide(&launcher);
 

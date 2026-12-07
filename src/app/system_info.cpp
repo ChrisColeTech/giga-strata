@@ -8,7 +8,7 @@
 #include <windows.h>
 
 #include <dwmapi.h>
-#else
+#elif defined(Q_OS_MACOS)
 #include "macos/system_info_macos.h"
 #endif
 
@@ -33,7 +33,7 @@ QString pickMonoFamily() {
 QString pickUiFamily() {
     return QStringLiteral("Segoe UI");
 }
-#else
+#elif defined(Q_OS_MACOS)
 // AppKit reports reduced motion (mac plan section 4/5).
 double readMotionScale() {
     return SystemInfoMac::reduceMotionScale();
@@ -49,6 +49,22 @@ QString pickMonoFamily() {
 QString pickUiFamily() {
     return QFontDatabase::systemFont(QFontDatabase::GeneralFont).family();
 }
+#else
+// No portable reduced-motion setting across Linux desktops; animations stay on (linux plan 4).
+double readMotionScale() {
+    return 1.0;
+}
+
+// DejaVu Sans Mono ships with nearly every distribution; else the desktop's fixed font.
+QString pickMonoFamily() {
+    const QString preferred = QStringLiteral("DejaVu Sans Mono");
+    return QFontDatabase::hasFamily(preferred) ? preferred
+                                               : QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
+}
+
+QString pickUiFamily() {
+    return QFontDatabase::systemFont(QFontDatabase::GeneralFont).family();
+}
 #endif
 
 } // namespace
@@ -56,20 +72,21 @@ QString pickUiFamily() {
 SystemInfo::SystemInfo(QObject *parent)
     : QObject(parent), m_motionScale(readMotionScale()), m_monoFamily(pickMonoFamily()), m_uiFamily(pickUiFamily()) {}
 
+// NVIDIA naming on Windows and Linux; the one Apple Silicon pool on macOS.
 QString SystemInfo::gpuLabel(int index) const {
-#ifdef Q_OS_WIN
-    return QStringLiteral("GPU%1").arg(index);
-#else
+#ifdef Q_OS_MACOS
     Q_UNUSED(index);
     return QStringLiteral("Unified memory");
+#else
+    return QStringLiteral("GPU%1").arg(index);
 #endif
 }
 
 QString SystemInfo::deviceName(int index) const {
-#ifdef Q_OS_WIN
-    return QStringLiteral("CUDA%1").arg(index);
-#else
+#ifdef Q_OS_MACOS
     return QStringLiteral("MTL%1").arg(index);
+#else
+    return QStringLiteral("CUDA%1").arg(index);
 #endif
 }
 
@@ -90,7 +107,10 @@ void SystemInfo::applyDarkTitleBar(QWindow *window) {
     const BOOL isDark = TRUE;
     const auto handle = reinterpret_cast<HWND>(window->winId());
     DwmSetWindowAttribute(handle, USE_IMMERSIVE_DARK_MODE, &isDark, sizeof(isDark));
-#else
+#elif defined(Q_OS_MACOS)
     SystemInfoMac::applyDarkTitleBar(window);
+#else
+    // X11/Wayland decorations belong to the window manager / compositor and follow its theme.
+    Q_UNUSED(window);
 #endif
 }

@@ -53,7 +53,7 @@ const QStringList &ModelConfigStore::keys() {
                                    QStringLiteral("ubatch"), QStringLiteral("extra"),        QStringLiteral("mmap"),
                                    QStringLiteral("fa"),     QStringLiteral("mtp"),          QStringLiteral("vision"),
                                    QStringLiteral("mmproj"), QStringLiteral("record_usage"), QStringLiteral("per_expert"),
-                                   QStringLiteral("headroom")};
+                                   QStringLiteral("headroom"), QStringLiteral("kv_bits")};
     return order;
 }
 
@@ -99,7 +99,7 @@ QVariantMap ModelConfigStore::defaults() const {
             {QStringLiteral("fa"), true},                    {QStringLiteral("mtp"), true},
             {QStringLiteral("vision"), false},               {QStringLiteral("mmproj"), QString()},
             {QStringLiteral("record_usage"), false},         {QStringLiteral("per_expert"), false},
-            {QStringLiteral("headroom"), QString()}};
+            {QStringLiteral("headroom"), QString()},         {QStringLiteral("kv_bits"), QString()}};
 }
 
 QString ModelConfigStore::configPath(const QString &modelPath) const {

@@ -47,7 +47,12 @@ std::optional<qint64> LocalModelSource::modifiedTimeNs(const QString &path) cons
     if (::stat(path.toUtf8().constData(), &info) != 0) {
         return std::nullopt;
     }
-    return qint64(info.st_mtimespec.tv_sec) * 1000000000LL + qint64(info.st_mtimespec.tv_nsec);
+#ifdef Q_OS_DARWIN
+    const timespec modified = info.st_mtimespec;
+#else
+    const timespec modified = info.st_mtim; // glibc / POSIX.1-2008 spelling
+#endif
+    return qint64(modified.tv_sec) * 1000000000LL + qint64(modified.tv_nsec);
 #endif
 }
 

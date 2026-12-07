@@ -1,5 +1,9 @@
 #include "hardware/hardware_probe.h"
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QTemporaryDir>
 #include <QtTest>
 
 // Offline by design (R31): nothing here touches a real GPU.
@@ -7,7 +11,8 @@ class TestHardwareProbe : public QObject {
     Q_OBJECT
 
 private slots:
-#ifdef Q_OS_WIN
+#ifndef Q_OS_MACOS
+    // Windows and Linux both read NVIDIA GPUs through nvidia-smi.
     void missingProgramFailsWithSentence() {
         const HardwareProbe probe(QStringLiteral("giga-strata-no-such-nvidia-smi"));
         const Result<QVector<Gpu>> gpus = probe.queryGpus();
@@ -42,6 +47,27 @@ private slots:
         QVERIFY(snapshot.freeRamBytes.has_value());
         QVERIFY(*snapshot.freeRamBytes >= 0);
         QVERIFY(snapshot.gpus.constFirst().totalMib > 0);
+    }
+
+    // The working set comes from the server's --list-devices, asked once per server build: the
+    // monitor polls every second and must not start a Metal enumeration each time.
+    void workingSetIsReadOnceAndCached() {
+        const QString fake = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("fake_server"));
+        QVERIFY2(QFileInfo(fake).isExecutable(), qPrintable(fake));
+        QTemporaryDir scratch;
+        QVERIFY(scratch.isValid());
+        const QString counter = scratch.filePath(QStringLiteral("count"));
+        qputenv("GIGA_STRATA_FAKE_LIST_COUNT", counter.toLocal8Bit());
+        const HardwareProbe probe(fake);
+        for (int poll = 0; poll < 3; ++poll) {
+            const Result<QVector<Gpu>> gpus = probe.queryGpus();
+            QVERIFY(gpus.ok());
+            QCOMPARE(gpus.value().constFirst().totalMib, qint64(12345));
+        }
+        qunsetenv("GIGA_STRATA_FAKE_LIST_COUNT");
+        QFile count(counter);
+        QVERIFY(count.open(QIODevice::ReadOnly));
+        QCOMPARE(count.readAll().size(), 1);
     }
 #endif
 };

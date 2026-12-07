@@ -3,7 +3,8 @@
 #include <QDateTime>
 #include <QString>
 
-// One row of the Models table (05 section 1 roles).
+// One row of the Models table (05 section 1 roles). An MLX row (docs/08 section 3) is a folder:
+// name and path are the folder's, files counts *.safetensors and hasProjector means a vision tower.
 struct ModelEntry {
     QString name;          // model stem
     QString path;          // first shard
@@ -16,4 +17,6 @@ struct ModelEntry {
     bool hasDraft = false;
     bool hasProjector = false;
     bool hasUsage = false;
+    QString engine = QStringLiteral("GGUF");  // "GGUF" or "MLX": which server runs it
+    QString unsupportedReason;                // why it cannot be served; empty when it can
 };

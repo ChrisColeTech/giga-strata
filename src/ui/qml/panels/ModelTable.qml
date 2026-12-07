@@ -6,16 +6,18 @@ import QtQuick.Layouts
 import GigaStrata.App
 
 // The Models table (04 section 2.1): a sticky 29px heading row over 36px rows that scroll inside
-// the table. Every heading sorts; Name, Type, Quant and Files filter from their heading; a
-// right-click on the heading row offers Clear all filters. Rows come from ModelLibrary.tableModel
-// (05 section 1), already sorted and filtered there. Every column resizes by dragging the edge
-// at its right; widths are remembered in the settings file. Name fills the free width until it
-// is dragged.
+// the table. Every heading sorts; Name, Engine (GGUF or MLX, docs/08), Type, Quant and Files
+// filter from their heading; a right-click on the heading row offers Clear all filters. Rows come
+// from ModelLibrary.tableModel (05 section 1), already sorted and filtered there. Every column
+// resizes by dragging the edge at its right; widths are remembered in the settings file. Name
+// fills the free width until it is dragged.
 ColumnLayout {
     id: root
 
     readonly property var columns: [
         { role: "name", title: qsTr("Name"), width: Theme.columnNameMinWidth, isNumber: false, filter: "text" },
+        { role: "engine", title: qsTr("Engine"), width: Theme.columnEngineWidth, isNumber: false,
+          filter: "ticks" },
         { role: "type", title: qsTr("Type"), width: Theme.columnTypeWidth, isNumber: false, filter: "ticks" },
         { role: "quant", title: qsTr("Quant"), width: Theme.columnQuantWidth, isNumber: false, filter: "ticks" },
         { role: "sizeBytes", title: qsTr("Size"), width: Theme.columnSizeWidth, isNumber: true, filter: "" },

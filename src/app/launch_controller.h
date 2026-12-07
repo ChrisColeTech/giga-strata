@@ -1,13 +1,14 @@
 #pragma once
 
+#include "launch_log.h"
+#include "mlx_health_poller.h"
 #include "plan_job.h"
-#include "planner_runner.h"
+#include "run_starter.h"
 #include "server_process.h"
 
-#include "launch/run_log_file.h"
+#include "launch/server_exit.h"
 
 #include <QElapsedTimer>
-#include <QFutureWatcher>
 #include <QObject>
 #include <QString>
 #include <QTimer>
@@ -27,7 +28,9 @@ class TrayHost;
 // output into state, load progress, URL and tok/s. serve() replaces whatever runs without
 // asking; stop() kills (02 D6). Failures carry one plain sentence from ServerExit. Each Serve
 // writes a RunLogFile in `runLogDirectory` (no file when it is empty): launcher lines, the
-// server's raw output and how the run ended.
+// server's raw output and how the run ended. On macOS a model folder is an MLX model (docs/08
+// section 4): no plan, mlx-vlm's server instead of llama-server, readiness and load progress from
+// its /health, and MlxExit's sentences.
 class LaunchController : public QObject {
     Q_OBJECT
     QML_ELEMENT
@@ -84,14 +87,11 @@ signals:
 
 private:
     void startServe(const QString &modelPath);
-    void onPlanned();
+    void onPrepared(const PreparedRun &run);
+    void onServing();
     void onEvent(const LogEvent &event);
-    // A launcher message for the drawer and the run log file.
-    void logMessage(const QString &message);
-    void openRunLog();
-    // Writes how the run ended (when it is not already there) and closes the file.
-    void closeRunLog(const QString &endLine);
     void onExited(quint32 exitCode);
+    ServerOutcome outcomeOf(quint32 exitCode) const;
     void fail(const QString &reason);
     // A Run failure: `isLogged` adds run_process's CRITICAL line to the log first.
     void failRun(const QString &error, bool isLogged);
@@ -101,19 +101,13 @@ private:
 
     static inline LaunchController *s_instance = nullptr;
 
-    ModelConfigStore &m_configs;
-    SettingsStore &m_settings;
-    PlanningContext m_context;
-    HardwareSource m_hardware;
     LogModel &m_log;
-    QString m_runLogDirectory;
-    RunLogFile m_runLog;
+    LaunchLog m_runLog;
     TrayHost *m_tray = nullptr;
+    RunStarter m_starter;
     ServerProcess m_process;
-    QFutureWatcher<PlanJobResult> m_planWatcher;
-    quint64 m_serveGeneration = 0;
-    quint64 m_plannedGeneration = 0;
-    QString m_binary;
+    MlxHealthPoller m_health;
+    QString m_pendingFailure;  // why an MLX run is being stopped (a failed preload, a timeout)
     QString m_pendingModel;
     bool m_isStopRequested = false;
     State m_state = State::Stopped;

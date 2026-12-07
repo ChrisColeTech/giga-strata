@@ -88,6 +88,8 @@ giga-strata/
   third_party/              llama.cpp builds (untouched)
   moe_usage/                recorded expert usage + hot/ cache (app data)
   assets/                   icons (SVG), fonts if needed, app icon
+  packaging/mlx/            giga_mlx_serve.py, the MLX engine's launcher, copied into the .app's
+                            Resources (08 section 4); mlx-runtime.lock pins the bundled runtime
   src/
     CMakeLists.txt
     main.cpp                app bootstrap: paths, controllers, engine, window
@@ -99,6 +101,8 @@ giga-strata/
       moe/                  usage_io, hot_builder, hot_cache
       plan/                 placement_planner, plan_model, buffer_model, tuning_tables
       launch/               server_finder, flag_probe, server_probe, command_builder, log_parser
+      mlx/                  MLX models (08): mlx_model_reader, mlx_support, mlx_launch, mlx_health,
+                            mlx_log_parser, mlx_exit, mlx_fit. Built on every OS; used on macOS only
     app/                    C++ glue library giga_app
       CMakeLists.txt        static lib + QML module URI "GigaStrata.App" (QML_ELEMENT types must
                             live in a QML module target); main.cpp imports its static plugin
@@ -108,6 +112,9 @@ giga-strata/
       monitor_controller.h/.cpp tray_host.h/.cpp
       single_instance.h/.cpp FR-6.3 local-socket guard, keyed per install folder (QtNetwork, app only)
       system_info.h/.cpp    QML_SINGLETON: motionScale; forces the dark title bar (N1)
+      run_starter.h/.cpp launch_log.h/.cpp model_files.h/.cpp  Serve's prepare step, run log, delete
+      mlx_runtime.h/.cpp mlx_model_scanner.h/.cpp mlx_preparer.h/.cpp mlx_health_poller.h/.cpp
+      mlx_fit_job.h/.cpp    the MLX engine on macOS (08): runtime, scan, argv, readiness, fit check
     ui/
       CMakeLists.txt        static lib giga_ui + qt_add_qml_module, URI "GigaStrata" (imports
                             GigaStrata.App); Lucide icons served as qrc:/qt/qml/GigaStrata/icons/
@@ -131,7 +138,7 @@ giga-strata/
           SettingsGeneral.qml SettingsModels.qml SettingsServer.qml SettingsAbout.qml
           Models table: ModelTable.qml ModelHeaderCell.qml ModelRow.qml FilterPopup.qml
           Parameters (Model config window and Parameters panel): ParameterForm.qml ParametersMain.qml
-          ParametersExperts.qml ParametersAdvanced.qml GpuChips.qml MemorySplit.qml
+          ParametersExperts.qml ParametersAdvanced.qml GpuChips.qml MemorySplit.qml ParametersMlx.qml
           Serving: ServingControls.qml ModelPicker.qml MonitorTiles.qml MonitorTile.qml NetworkGroup.qml
           LogDrawer.qml ParametersPanel.qml
         pages/              the rail screens (04 section 1): ModelsPage.qml ServingPage.qml
@@ -145,7 +152,8 @@ giga-strata/
       fixtures/             model layout JSONs + settings captured from the Python engine
       expected/             expected plan JSONs
       golden_test.cpp       runs core planner over fixtures, diffs vs expected
-    tools/                  test-only executables, never shipped (plan_cli: 02 section 8)
+    tools/                  test-only executables, never shipped (plan_cli: 02 section 8;
+                            fake_server, fake_mlx_server stand in for the engines)
     support/                test-only helpers shared by unit and golden tests (fakes, GGUF builder)
 ```
 

@@ -27,6 +27,8 @@ class PlannerRunner : public QObject {
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(QString modelPath READ modelPath WRITE setModelPath NOTIFY modelPathChanged)
+    // macOS: the model is an MLX folder (docs/08); the form shows MLX's options and the fit check.
+    Q_PROPERTY(bool isMlx READ isMlx NOTIFY modelPathChanged)
     Q_PROPERTY(QVariantMap parameters READ parameters NOTIFY parametersChanged)
     Q_PROPERTY(bool isDirty READ isDirty NOTIFY parametersChanged)
     Q_PROPERTY(bool isPlanning READ isPlanning NOTIFY isPlanningChanged)
@@ -50,6 +52,7 @@ public:
 
     const QString &modelPath() const { return m_modelPath; }
     void setModelPath(const QString &modelPath);
+    bool isMlx() const;
     const QVariantMap &parameters() const { return m_parameters; }
     bool isDirty() const { return m_parameters != m_saved; }
     bool isPlanning() const { return m_isPlanning; }

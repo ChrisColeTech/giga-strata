@@ -50,6 +50,7 @@ const QStringList &fileKeyOrder() {
         SettingsStore::KEY_KEEP_SERVING_IN_TRAY, SettingsStore::KEY_MINIMIZE_TO_TRAY,
         SettingsStore::KEY_LOG_DRAWER_HEIGHT, SettingsStore::KEY_PARAMETERS_PANEL_WIDTH, SettingsStore::KEY_IS_LOG_OPEN,
         SettingsStore::KEY_IS_PARAMETERS_OPEN, SettingsStore::KEY_GPU_HEADROOM, SettingsStore::KEY_MODEL_COLUMN_WIDTHS,
+        SettingsStore::KEY_MLX_PYTHON,
     };
     return order;
 }
@@ -127,7 +128,8 @@ void SettingsStore::load() {
 
 const QStringList &SettingsStore::windowKeys() {
     static const QStringList keys{KEY_MODEL_FOLDERS,   KEY_REDUCE_MOTION,    KEY_KEEP_SERVING_IN_TRAY,
-                                  KEY_MINIMIZE_TO_TRAY, KEY_SERVER_OVERRIDE, KEY_GPU_HEADROOM};
+                                  KEY_MINIMIZE_TO_TRAY, KEY_SERVER_OVERRIDE, KEY_GPU_HEADROOM,
+                                  KEY_MLX_PYTHON};
     return keys;
 }
 
@@ -147,7 +149,8 @@ QJsonObject SettingsStore::effectiveWindowValues() const {
             {KEY_KEEP_SERVING_IN_TRAY, keepServingInTray()},
             {KEY_MINIMIZE_TO_TRAY, minimizeToTray()},
             {KEY_SERVER_OVERRIDE, serverOverride()},
-            {KEY_GPU_HEADROOM, gpuHeadroom()}};
+            {KEY_GPU_HEADROOM, gpuHeadroom()},
+            {KEY_MLX_PYTHON, mlxPython()}};
 }
 
 void SettingsStore::saveSettings() {

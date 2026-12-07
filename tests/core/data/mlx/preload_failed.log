@@ -1,0 +1,83 @@
+INFO:     Started server process [19426]
+INFO:     Waiting for application startup.
+2026-12-07 04:11:19,777 - INFO - Pre-loading language model: /models/fakemodel
+INFO:     Application startup complete.
+2026-12-07 04:11:19,777 - INFO - Loading model: /models/fakemodel
+INFO:     Uvicorn running on http://127.0.0.1:18732 (Press CTRL+C to quit)
+2026-12-07 04:11:19,780 - ERROR - Error loading model /models/fakemodel: [load_safetensors] Invalid json header length file /models/fakemodel/model.safetensors
+Traceback (most recent call last):
+  File "/runtime/lib/python3.15/site-packages/mlx_vlm/server/generation.py", line 653, in load_model_resources
+    model, processor = load(
+                       ~~~~^
+        model_path,
+        ^^^^^^^^^^^
+    ...<4 lines>...
+        **progress_kwargs,
+        ^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/runtime/lib/python3.15/site-packages/mlx_vlm/utils.py", line 970, in load
+    model = load_model(
+        model_path,
+    ...<4 lines>...
+        **kwargs,
+    )
+  File "/runtime/lib/python3.15/site-packages/mlx_vlm/utils.py", line 506, in load_model
+    weights.update(_load_safetensors(wf))
+                   ~~~~~~~~~~~~~~~~~^^^^
+  File "/runtime/lib/python3.15/site-packages/mlx_vlm/utils.py", line 845, in _load_safetensors
+    return mx.load(path)
+           ~~~~~~~^^^^^^
+RuntimeError: [load_safetensors] Invalid json header length file /models/fakemodel/model.safetensors
+2026-12-07 04:11:19,788 - ERROR - Error loading model in generation thread: 400: Failed to load model: [load_safetensors] Invalid json header length file /models/fakemodel/model.safetensors
+Traceback (most recent call last):
+  File "/runtime/lib/python3.15/site-packages/mlx_vlm/server/generation.py", line 653, in load_model_resources
+    model, processor = load(
+                       ~~~~^
+        model_path,
+        ^^^^^^^^^^^
+    ...<4 lines>...
+        **progress_kwargs,
+        ^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/runtime/lib/python3.15/site-packages/mlx_vlm/utils.py", line 970, in load
+    model = load_model(
+        model_path,
+    ...<4 lines>...
+        **kwargs,
+    )
+  File "/runtime/lib/python3.15/site-packages/mlx_vlm/utils.py", line 506, in load_model
+    weights.update(_load_safetensors(wf))
+                   ~~~~~~~~~~~~~~~~~^^^^
+  File "/runtime/lib/python3.15/site-packages/mlx_vlm/utils.py", line 845, in _load_safetensors
+    return mx.load(path)
+           ~~~~~~~^^^^^^
+RuntimeError: [load_safetensors] Invalid json header length file /models/fakemodel/model.safetensors
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/runtime/lib/python3.15/site-packages/mlx_vlm/server/generation.py", line 2150, in _run_impl
+    self._initialize_model()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/runtime/lib/python3.15/site-packages/mlx_vlm/server/generation.py", line 1215, in _initialize_model
+    model, processor, config = load_model_resources(
+                               ~~~~~~~~~~~~~~~~~~~~^
+        self.model_path,
+        ^^^^^^^^^^^^^^^^
+        self.adapter_path,
+        ^^^^^^^^^^^^^^^^^^
+        **({"progress_callback": callback} if callback is not None else {}),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/runtime/lib/python3.15/site-packages/mlx_vlm/server/generation.py", line 672, in load_model_resources
+    raise HTTPException(status_code=400, detail=f"Failed to load model: {e}")
+fastapi.exceptions.HTTPException: 400: Failed to load model: [load_safetensors] Invalid json header length file /models/fakemodel/model.safetensors
+2026-12-07 04:11:19,789 - ERROR - Failed to pre-load language model '/models/fakemodel': Failed to load model: [load_safetensors] Invalid json header length file /models/fakemodel/model.safetensors
+INFO:     127.0.0.1:60627 - "GET /health HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [19426]

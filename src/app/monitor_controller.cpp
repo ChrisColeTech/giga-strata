@@ -8,6 +8,7 @@
 #include <QVariantMap>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <algorithm>
 #include <utility>
 
 MonitorController::MonitorController(HardwareProbe probe, QObject *parent) : QObject(parent), m_probe(std::move(probe)) {
@@ -36,7 +37,7 @@ MonitorController *MonitorController::create(QQmlEngine *, QJSEngine *) {
 
 QVariantList MonitorController::gpus() const {
     QVariantList list;
-    for (const Gpu &gpu : m_reading.gpus) {
+    for (const Gpu &gpu : m_reading.gaugeGpus) {
         list.append(QVariantMap{
             {QStringLiteral("index"), gpu.index},
             {QStringLiteral("name"), gpu.name},
@@ -69,6 +70,12 @@ void MonitorController::setPaused(bool isPaused) {
     emit pausedChanged();
 }
 
+void MonitorController::setProbe(const HardwareProbe &probe) {
+    // poll() copies m_probe on this (the GUI) thread before handing it to the worker, so a swap
+    // here never races a running poll.
+    m_probe = probe;
+}
+
 void MonitorController::stop() {
     m_isStopped = true;
     m_timer.stop();
@@ -95,8 +102,20 @@ void MonitorController::poll() {
         const qint64 gpuCapacityBytes =
             reading.gpus.isEmpty() ? 0 : qint64(reading.gpus.constFirst().totalMib) * constants::MIB;
         reading.freeRamBytes = RamInfo::ramTierBytes(gpuCapacityBytes);
+        // Those planning numbers are constants, so the gauges read live memory instead: wired
+        // pages against the working set (Metal's cap is a wired-memory cap), and the machine's
+        // available memory against hw.memsize.
+        reading.gaugeGpus = reading.gpus;
+        if (const std::optional<qint64> wired = RamInfo::wiredBytes()) {
+            for (Gpu &gpu : reading.gaugeGpus) {
+                gpu.freeMib = std::max<qint64>(gpu.totalMib - *wired / constants::MIB, 0);
+            }
+        }
+        reading.gaugeFreeRamBytes = RamInfo::freeBytes();
 #else
         reading.freeRamBytes = RamInfo::freeBytes();
+        reading.gaugeGpus = reading.gpus;
+        reading.gaugeFreeRamBytes = reading.freeRamBytes;
 #endif
         return reading;
     }));

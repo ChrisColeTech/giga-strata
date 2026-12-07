@@ -60,6 +60,29 @@ QProcessEnvironment ServerEnv::build(const QProcessEnvironment &base, const QStr
     return environment;
 }
 
+QProcessEnvironment ServerEnv::forHost(const QProcessEnvironment &base, const QStringList &vendorDirectories,
+                                       const QVector<int> &gpuIds) {
+#ifdef Q_OS_WIN
+    return build(base, vendorDirectories, gpuIds);
+#else
+    QProcessEnvironment environment = build(base, {}, gpuIds);
+    if (!vendorDirectories.isEmpty()) {
+#ifdef Q_OS_MACOS
+        const QString variable = QStringLiteral("DYLD_LIBRARY_PATH");
+#else
+        const QString variable = QStringLiteral("LD_LIBRARY_PATH");
+#endif
+        QStringList entries = vendorDirectories;
+        const QString existing = base.value(variable);
+        if (!existing.isEmpty()) {
+            entries.append(existing);
+        }
+        environment.insert(variable, entries.join(u':'));
+    }
+    return environment;
+#endif
+}
+
 QProcessEnvironment ServerEnv::forProbe(const QProcessEnvironment &base, const QStringList &vendorDirectories) {
     QProcessEnvironment environment = build(base, vendorDirectories, {});
     environment.insert(QStringLiteral("CUDA_VISIBLE_DEVICES"), QStringLiteral("-1"));

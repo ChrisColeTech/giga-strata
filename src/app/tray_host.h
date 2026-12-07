@@ -49,10 +49,14 @@ public:
         // quit-on-last-window-closed).
         return true;
 #else
-        return m_isServing && m_isKeepingServingInTray;
+        return m_isTrayAvailable && m_isServing && m_isKeepingServingInTray;
 #endif
     }
-    bool shouldHideOnMinimize() const { return m_isMinimizingToTray; }
+    bool shouldHideOnMinimize() const { return m_isTrayAvailable && m_isMinimizingToTray; }
+    // Linux desktops may have no tray (stock GNOME): hiding there would strand the app with no
+    // window and no icon, so both hide paths are off (linux plan section 4). Read once at
+    // startup; tests set it because the offscreen platform reports none.
+    void setTrayAvailable(bool isAvailable) { m_isTrayAvailable = isAvailable; }
     const QMenu &menu() const { return m_menu; }
     const QSystemTrayIcon &trayIcon() const { return m_tray; }
 
@@ -93,6 +97,7 @@ private:
     bool m_hasFailed = false;
     bool m_isKeepingServingInTray = true;
     bool m_isMinimizingToTray = false;
+    bool m_isTrayAvailable = true;
     // Restoring from the tray brings the window back the way it was hidden, maximized or not.
     bool m_wasMaximized = false;
 };

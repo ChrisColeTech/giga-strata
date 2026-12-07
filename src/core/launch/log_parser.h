@@ -3,6 +3,7 @@
 #include "launch/line_splitter.h"
 #include "launch/log_event.h"
 #include "launch/log_summary.h"
+#include "launch/server_log_parser.h"
 
 #include <QByteArray>
 #include <QVector>
@@ -12,14 +13,14 @@
 // progress dots while their line is still open, and recognizes the upstream / LM Studio logger
 // ("M.SS.mmm.uuu L tag func: msg") as well as glm5's prefix-less one. Line patterns are those in
 // tests/golden/fixtures/logs/README.md.
-class LogParser {
+class LogParser : public ServerLogParser {
 public:
-    QVector<LogEvent> feed(const QByteArray &chunk);
+    QVector<LogEvent> feed(const QByteArray &chunk) override;
 
     // At process exit: the last unterminated line, if any.
-    QVector<LogEvent> finish();
+    QVector<LogEvent> finish() override;
 
-    const LogSummary &summary() const { return m_summary; }
+    const LogSummary &summary() const override { return m_summary; }
 
 private:
     void parseLine(const QString &line, QVector<LogEvent> &events);

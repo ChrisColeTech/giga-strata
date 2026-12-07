@@ -15,17 +15,32 @@ QString codeText(quint32 exitCode) {
     return QString::number(exitCode);
 }
 
-#ifdef Q_OS_MACOS
-// A dyld failure ("Library not loaded: @rpath/libfoo.dylib") aborts the server before main.
-// The linked build is missing a library; ServerExit turns it into a sentence naming the loader.
+#ifdef Q_OS_UNIX
+// The dynamic loader aborts the server before main when a library is missing: dyld says
+// "Library not loaded: @rpath/libfoo.dylib", glibc's ld.so "error while loading shared
+// libraries: libcublas.so.13" and exits 127. ServerExit turns either into one sentence.
+constexpr quint32 EXIT_CODE_LOADER_FAILED = 127;
+
 bool mentionsMissingLibrary(const LogSummary &summary) {
     for (const QString &text : {summary.loadError, summary.startupError, summary.lastErrorLine}) {
         if (text.contains(QStringLiteral("Library not loaded"), Qt::CaseInsensitive)
-            || text.contains(QStringLiteral("dyld:"), Qt::CaseInsensitive)) {
+            || text.contains(QStringLiteral("dyld:"), Qt::CaseInsensitive)
+            || text.contains(QStringLiteral("error while loading shared libraries"), Qt::CaseInsensitive)) {
             return true;
         }
     }
     return false;
+}
+
+QString missingLibrarySentence() {
+#ifdef Q_OS_MACOS
+    return QStringLiteral("The server could not start: a shared library it needs is missing. "
+                          "Rebuild the server or check its dylib search paths.");
+#else
+    return QStringLiteral("The server could not start: a shared library it needs is missing (e.g. the CUDA "
+                          "runtime). Install the NVIDIA driver, or put the folder with libcudart.so on "
+                          "LD_LIBRARY_PATH.");
+#endif
 }
 #endif
 
@@ -33,7 +48,7 @@ bool mentionsMissingLibrary(const LogSummary &summary) {
 
 ServerOutcome ServerExit::interpret(quint32 exitCode, bool wasStopRequested, const LogSummary &summary, bool isCrash) {
 #ifdef Q_OS_WIN
-    // isCrash is only set where QProcess reports a signal death (macOS); Windows uses NTSTATUS.
+    // isCrash is only set where QProcess reports a signal death (Unix); Windows uses NTSTATUS.
     Q_UNUSED(isCrash);
 #endif
     if (exitCode == constants::EXIT_CODE_DLL_NOT_FOUND) {
@@ -42,10 +57,9 @@ ServerOutcome ServerExit::interpret(quint32 exitCode, bool wasStopRequested, con
     if (wasStopRequested) {
         return {false, QStringLiteral("Server stopped.")};
     }
-#ifdef Q_OS_MACOS
-    if (mentionsMissingLibrary(summary)) {
-        return {true, QStringLiteral("The server could not start: a shared library it needs is missing. "
-                                     "Rebuild the server or check its dylib search paths.")};
+#ifdef Q_OS_UNIX
+    if (mentionsMissingLibrary(summary) || (exitCode == EXIT_CODE_LOADER_FAILED && !summary.hasStartedLoading)) {
+        return {true, missingLibrarySentence()};
     }
 #endif
     if (!summary.loadError.isEmpty() || !summary.startupError.isEmpty()) {
@@ -61,7 +75,7 @@ ServerOutcome ServerExit::interpret(quint32 exitCode, bool wasStopRequested, con
                                                  "0xC0000005). This build probably cannot load this file.")
                                 : QStringLiteral("The server crashed (access violation, 0xC0000005).")};
     }
-#ifdef Q_OS_MACOS
+#ifdef Q_OS_UNIX
     if (isCrash) {
         // A Unix signal death (SIGSEGV/SIGABRT): QProcess::exitCode() is the signal number.
         return {true, isLoading ? QStringLiteral("The server crashed while loading the model (signal %1). "
@@ -89,7 +103,7 @@ QStringList ServerExit::launcherLines(quint32 exitCode) {
 
 QString ServerExit::missingDllHint() {
     // Kept byte-identical to the Python reference for golden parity (mac plan section 10.4); on
-    // macOS a real missing dylib is reported through mentionsMissingLibrary() instead.
+    // macOS and Linux a real missing library is reported through mentionsMissingLibrary() instead.
     return QStringLiteral("Windows could not find a DLL the server needs (e.g. the CUDA runtime). Put the folder with "
                           "cudart64_*.dll on PATH or next to llama-server.exe.");
 }

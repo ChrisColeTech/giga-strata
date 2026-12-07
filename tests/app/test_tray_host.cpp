@@ -61,6 +61,7 @@ private slots:
         TrayHost tray(solidIcon());
         QWindow window;
         tray.attachWindow(&window);
+        tray.setTrayAvailable(true); // offscreen reports no tray on Linux
         tray.setServing(true);
         window.show();
         QVERIFY(window.isVisible());
@@ -91,6 +92,7 @@ private slots:
 
     void minimizeHidesOnlyWhenPreferred() {
         TrayHost tray(solidIcon());
+        tray.setTrayAvailable(true); // offscreen reports no tray on Linux
         QVERIFY(!tray.shouldHideOnMinimize());
         tray.setHidePreferences(true, true);
         QVERIFY(tray.shouldHideOnMinimize());
@@ -101,6 +103,18 @@ private slots:
         tray.setServing(true);
         QVERIFY(tray.shouldHideOnClose());
     }
+
+#ifdef Q_OS_LINUX
+    // With no tray (stock GNOME) a hidden window could never come back: never hide.
+    void noTrayNeverHides() {
+        TrayHost tray(solidIcon());
+        tray.setTrayAvailable(false);
+        tray.setHidePreferences(true, true);
+        tray.setServing(true);
+        QVERIFY(!tray.shouldHideOnClose());
+        QVERIFY(!tray.shouldHideOnMinimize());
+    }
+#endif
 };
 
 int main(int argc, char *argv[]) {

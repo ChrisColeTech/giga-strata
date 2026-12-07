@@ -14,6 +14,8 @@
 // command line to GIGA_STRATA_FAKE_ARGS (if set), prints the captured log GIGA_STRATA_FAKE_LOG
 // (tests/golden/fixtures/logs) line by line, then either waits to be killed
 // (GIGA_STRATA_FAKE_HOLD=1) or exits with GIGA_STRATA_FAKE_EXIT (default 0).
+// `--list-devices` prints one Metal-shaped device line (the macOS HardwareProbe parses it) and
+// appends one byte to GIGA_STRATA_FAKE_LIST_COUNT (if set), so tests can count invocations.
 namespace {
 
 constexpr unsigned long LINE_DELAY_MS = 2;
@@ -61,12 +63,24 @@ void printLog() {
     }
 }
 
+void listDevices() {
+    QFile counter(QString::fromLocal8Bit(qgetenv("GIGA_STRATA_FAKE_LIST_COUNT")));
+    if (counter.fileName().size() > 0 && counter.open(QIODevice::Append)) {
+        counter.write("x");
+    }
+    std::fputs("Available devices:\n  MTL0: Fake Apple GPU (12345 MiB, 12345 MiB free)\n", stdout);
+}
+
 } // namespace
 
 int main(int argc, char *argv[]) {
     for (int at = 1; at < argc; ++at) {
         if (std::strcmp(argv[at], "--help") == 0) {
             printHelp();
+            return 0;
+        }
+        if (std::strcmp(argv[at], "--list-devices") == 0) {
+            listDevices();
             return 0;
         }
     }

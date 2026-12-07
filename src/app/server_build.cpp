@@ -21,7 +21,7 @@ bool ServerBuild::exists(const QString &binary) const {
 
 QSet<QString> ServerBuild::flagsFor(const QString &binary) {
     // The scraped flags do not depend on the GPU ids (golden README section 10), so no GPUs.
-    const QProcessEnvironment environment = ServerEnv::build(
+    const QProcessEnvironment environment = ServerEnv::forHost(
         QProcessEnvironment::systemEnvironment(), ServerEnv::vendorDllDirectories(m_environment, binary), {});
     return m_probe.flags(binary, environment);
 }

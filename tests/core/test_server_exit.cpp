@@ -61,6 +61,35 @@ private slots:
                  QStringLiteral("The server exited with code 1 before it was ready."));
     }
 
+#ifdef Q_OS_UNIX
+    // The loader fails before main: glibc prints the missing .so and exits 127; dyld names it.
+    void missingSharedLibraryIsExplained() {
+        LogSummary glibc;
+        glibc.lastErrorLine = QStringLiteral("llama-server: error while loading shared libraries: libcublas.so.13: "
+                                             "cannot open shared object file: No such file or directory");
+        const ServerOutcome fromText = ServerExit::interpret(127, false, glibc);
+        QVERIFY(fromText.isFailure);
+        QVERIFY(fromText.message.startsWith(QStringLiteral("The server could not start: a shared library")));
+        QCOMPARE(ServerExit::interpret(127, false, LogSummary()).message, fromText.message);
+        LogSummary dyld;
+        dyld.lastErrorLine = QStringLiteral("dyld[123]: Library not loaded: @rpath/libggml.dylib");
+        QCOMPARE(ServerExit::interpret(6, true, dyld, true).message, QStringLiteral("Server stopped."));
+        const ServerOutcome fromDyld = ServerExit::interpret(6, false, dyld, true);
+        QVERIFY(fromDyld.message.startsWith(QStringLiteral("The server could not start")));
+    }
+
+    // A signal death reports the signal, not a misleading exit code.
+    void signalDeathIsACrash() {
+        LogSummary loading;
+        loading.hasStartedLoading = true;
+        QCOMPARE(ServerExit::interpret(11, false, loading, true).message,
+                 QStringLiteral("The server crashed while loading the model (signal 11). "
+                                "This build probably cannot load this file."));
+        QCOMPARE(ServerExit::interpret(11, false, LogSummary(), true).message,
+                 QStringLiteral("The server crashed (signal 11)."));
+    }
+#endif
+
     void launcherLinesMatchTheProcessScenarios() {
         for (const QString &id : {QStringLiteral("t-proc-dll"), QStringLiteral("t-proc-lines")}) {
             const QString file = id + QStringLiteral(".json");
