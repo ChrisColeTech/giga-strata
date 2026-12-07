@@ -41,7 +41,7 @@ loads in about 10 s under `mlx-vlm` 0.8.3 and generates at **~49 tok/s**.
 | Does `mlx-lm` run them? | Latest **`mlx-lm` 0.32.2 has no `qwen4*` model**: it stops at `qwen3_5_moe`/`qwen3_next`. An older `mlx-lm` 0.28.4 (`~/Projects/mlx-vlm` venv) served the Qwen2.5-0.5B: ready in 3 s, `GET /health` 200, OpenAI `/v1/chat/completions` |
 | Does `mlx-vlm` run them? | **Yes.** `mlx-vlm` 0.8.3 ships `qwen4`, `qwen4_moe`, `qwen4_moe_text`, `qwen4_text` and the `qwen3*`/`qwen2*` families. It also handles text-only models |
 | `mlx_vlm.server` startup | uvicorn/FastAPI. `--model` preloads in the background while `/health` already answers: `{"model_ready":false,"model_load_progress":{"stage":"evaluating_layers","completed_layers":1,"total_layers":40,...}}` then `"model_ready":true`. The Qwen4-35B took ~10 s (log: `Pre-loading` 03:16:18.8, `Language model ready.` 03:16:29.1) |
-| Speed | Decode **48.9 tok/s** (`Decode completed: ... rate=48.9 tok/s`). The first request's prefill was 3.0 tok/s (35 tokens in 11.8 s, measured right after a reload). **VERIFY** warm prefill speed |
+| Speed | Decode **48.9 tok/s** (`Decode completed: ... rate=48.9 tok/s`). The first request's prefill was 3.0 tok/s (35 tokens in 11.8 s, measured right after a reload). **Verified (M1):** served from the app, the first request after load prefilled at 8.0 tok/s (35 tokens in 4.3 s); the next, warm, at **285.6 tok/s** (35 tokens in 0.12 s). Decode 49.4–49.5 tok/s |
 | Memory | Wired memory 3.1 GB idle → 42.2 GB serving. Process RSS stays ~3 GB because Metal buffers are wired, not resident. The app's existing wired-memory gauge (06 section 19) therefore shows MLX use correctly |
 | Request quirk | **The request's `model` field is a load target.** `"model":"default"` unloaded the 33 GB model and tried to fetch `default` from Hugging Face (HTTP 400). Omitting `model` is a 422. Only the loaded path works. Most OpenAI clients send whatever model name they were configured with |
 | Defaults to fix | `--host` defaults to `0.0.0.0`: the app must pass `127.0.0.1` unless Serve-on-LAN is on |
@@ -67,9 +67,15 @@ loads in about 10 s under `mlx-vlm` 0.8.3 and generates at **~49 tok/s**.
    small Python launch module we ship (`giga_mlx_serve.py`). It imports `mlx_vlm.server`, adds
    middleware that rewrites every request's `model` to the loaded path, then runs uvicorn with our
    host and port. Any client then works with any model name, as it does with llama-server.
-   **VERIFY** the app object is importable and that the middleware covers `/v1/chat/completions`,
-   `/v1/completions` and `/v1/responses`. Fallback: show the required model id in the Serving
-   readout with a Copy button.
+   **Verified:** `mlx_vlm.server.app` is importable. The launcher wraps it by replacing
+   `uvicorn.run` before calling `mlx_vlm.server`'s own `cli.main()`, so the server's command line
+   is unchanged. **`/v1/completions` does not exist in 0.8.3** (404, no legacy completions route).
+   The text routes are `/chat/completions`, `/responses`, `/responses/input_tokens`,
+   `/responses/compact`, `/messages` and `/messages/count_tokens`, each with and without `/v1`;
+   the middleware pins `model` on all twelve. Answered with `"model":"gpt-4o"`, `"default"`,
+   `"anything"` (chat), `"claude-whatever"` (`/v1/messages`), `"default"` (`/v1/responses`) and
+   with no `model` at all. Image, audio, embedding and rerank routes keep the client's value. The
+   fallback was not needed.
 5. **Bundle the runtime in the app** (section 7, option A). This follows the app's convention: it
    ships everything it needs, and the built `.app` is self-contained and movable.
 6. **GGUF and MLX copies of a model are separate rows.** Matching downloads by name is
@@ -93,7 +99,7 @@ by `model.safetensors.index.json`). The scanner already walks the configured fol
   |---|---|---|
   | name | model stem | folder name |
   | path | first shard | the folder |
-  | type | `general.architecture` | `text_config.model_type` or `model_type` |
+  | type | `general.architecture` | `model_type` (top level; see below) |
   | quant | `general.file_type` | `MLX 4-bit`, `MLX 4/8-bit` when per-layer overrides differ |
   | size | all shards | all `*.safetensors` |
   | experts | layout | `num_experts` (top level or `text_config`), 0 when absent |
@@ -101,14 +107,20 @@ by `model.safetensors.index.json`). The scanner already walks the configured fol
   | projector | `mmproj` sibling | `vision_config` present |
   | draft, usage | finders | false (not supported for MLX) |
 
-- **New fields:** `engine` (`Gguf`/`Mlx`) and `unsupportedReason` (empty when runnable).
+- **As built, type is the top-level `model_type`** (`qwen4_moe`), not `text_config.model_type`
+  (`qwen4_moe_text`). The top-level value is what `mlx-vlm` resolves to pick its module and what
+  the supported-architecture check tests, so the row shows the architecture that actually runs.
+- **New fields:** `engine` (`GGUF`/`MLX`, the strings the Engine column shows) and
+  `unsupportedReason` (empty when runnable).
   `unsupportedReason` is decided without loading weights or starting Python, the same way
   `mlx-vlm` decides (`mlx_vlm/utils.py`, `get_model_type` + `get_model_and_args`). It reads
   `config.json`'s `model_type` (or `speculators_model_type`), lowercases it, applies
   `MODEL_REMAPPING`, and checks that a module of that name exists under `mlx_vlm/models`.
   If none does, `mlx-vlm` itself fails with `Model type X not supported` before reading
-  any weights. `scripts/build-mlx-runtime.sh` exports the module names and the remapping table
-  into a resource the scanner reads. Other reasons: no `model_type`, or a `model_file` entry
+  any weights. `scripts/build-mlx-runtime.sh` exports the module names (packages under
+  `mlx_vlm/models` and `mlx_vlm/speculative/drafters`: 306 in 0.8.3) and the remapping table as
+  `mlx-runtime/mlx_models.json` (`giga_mlx_serve.py --list-models`), which the scanner reads. A
+  Python chosen in Settings has no such file, so the app runs `--list-models` with it once. Other reasons: no `model_type`, or a `model_file` entry
   (custom code that needs `--trust-remote-code`; not offered).
   This catches unsupported architectures only. A supported architecture can still fail to
   load (missing tokenizer, an unsupported quantization mode). That shows as a normal Failed run
@@ -127,7 +139,7 @@ with one `LogParser`. Making the engine a per-run choice:
 | Piece | Change |
 |---|---|
 | `LaunchController` | `startServe` branches on the entry's engine. GGUF: unchanged. MLX: skip planning, assemble directly, start |
-| `MlxLaunch` (new, `src/core/launch/`) | Builds the argv and environment: `<runtime>/bin/python3 -I <Resources>/giga_mlx_serve.py --model <folder> --host 127.0.0.1\|0.0.0.0 --port <port> [mapped parameters] [extra args]`. Environment: no `PYTHONPATH`/`PYTHONHOME` leakage, `HF_HUB_OFFLINE=1` so a stray load target never downloads |
+| `MlxLaunch` (new, built in `src/core/mlx/`) | Builds the argv and environment: `<runtime>/bin/python3 -I -B -u <Resources>/giga_mlx_serve.py --model <folder> --host 127.0.0.1\|0.0.0.0 --port <port> [mapped parameters] [extra args]`. Environment: no `PYTHONPATH`/`PYTHONHOME` leakage, `HF_HUB_OFFLINE=1` so a stray load target never downloads |
 | `ServerProcess` | Takes the parser by engine (a `LogParser` interface: `LlamaLogParser` is today's class, plus `MlxLogParser`). Stop: SIGTERM, then kill after 5 s (uvicorn shuts down cleanly. The llama-server kill rule exists because of Windows consoles) |
 | `MlxLogParser` (new) | `Uvicorn running on` → process up (not ready). `Prefill completed … rate=X tok/s` → prompt timing. `Decode completed … rate=X tok/s` → generation timing. `Failed to load model:` and a Python traceback's final line → the failure summary. Fixtures: the real lines captured in section 1 |
 | `MlxHealthPoller` (new) | Readiness comes from `/health` rather than a log line. Polls every 500 ms from `Uvicorn running` until `model_ready:true`. `completed_layers/total_layers` → `LoadProgress`. A non-empty `preload_failures` → Failed with its message. Timeout 10 min |
@@ -140,11 +152,11 @@ The Model Config window shows a reduced form for MLX models. Mapping of today's 
 
 | Key | MLX |
 |---|---|
-| `ctx` | `--max-kv-size`. **VERIFY** semantics: in MLX this caps a rotating cache (old tokens are dropped), not a hard context limit like llama.cpp's `-c` |
-| KV quantization (from `extra` today) | `--kv-bits` (4, 8; 3.5 TurboQuant) |
+| `ctx` | `--max-kv-size`. **Verified: a hard limit, like llama.cpp's `-c`.** With `--max-kv-size 64`, `/health` reports `configured_context_limit: 64`, and a 120-word prompt is refused with `"Protected conversation exceeds the available context budget."`; short prompts answer. Labelled "Context" in the UI |
+| KV quantization (from `extra` today) | `--kv-bits`: the form offers 16-bit (off), 8 and 4; 3.5 (TurboQuant) goes in Extra args |
 | `ubatch` | `--prefill-step-size` (closest equivalent) |
 | `vision` / `mmproj` | Automatic: vision loads when the model has `vision_config` |
-| `mtp` | `--draft-kind mtp` when the model supports it. **VERIFY**; hidden until verified |
+| `mtp` | `--draft-kind mtp` when the model supports it. Not verified; hidden, as planned |
 | `extra` | Appended verbatim, as today |
 | `gpus`, `headroom`, `margin`, `mmap`, `per_expert`, `record_usage` | Hidden (llama.cpp placement only) |
 | port, Serve on LAN | App-wide, as today |
@@ -154,17 +166,27 @@ The Model Config window shows a reduced form for MLX models. Mapping of today's 
 the app already reads (`MTL0` line, 06 section 19). Show one line: "Fits: 33.1 GB of 51.8 GB",
 or a warning that the model may swap. This advises and never blocks; the owner may know better.
 
+**Measured (M3):** for the Qwen4-35B at 32K context, 16-bit KV, the line reads "Fits: 33.7 GB of
+51.8 GB" (GB here are GiB: 33.1 weights + 0.6 KV; working set from Metal). Wired memory rose from
+3.90 GiB idle to a 41.14 GiB peak during a 568-token answer: **37.2 GiB in use, so the estimate is
+9.5% low**. That is inside the 10% gate, but it errs on the unsafe side. The gap (~3.5 GiB) is
+activations and MLX's buffer cache, which the formula leaves out. Not changed: one measurement is
+not enough to fit an overhead term. If a model near the working-set limit swaps while the line
+says "Fits", add a margin here first.
+
 ## 6. Monitor and memory
 
 No change. MLX buffers are wired memory, so the wired-memory gauge (06 section 19) already shows
-MLX use. Measured: 3.1 → 42.2 GB while serving the 33 GB model. Tok/s readouts come from the MLX
+MLX use. Measured: 3.1 → 42.2 GB while serving the 33 GB model. **As built (M1):** MLX wires
+its buffers only while it computes. Wired memory was 3.9 GiB idle with the 35B loaded, peaked at
+41.1 GiB during a 568-token answer, and fell back to 3.9 GiB when the request ended. Tok/s readouts come from the MLX
 parser. Uptime, URL copy and tray state come from `LaunchController` unchanged.
 
 ## 7. Bundling the MLX runtime
 
 | Option | Size | Pros | Cons |
 |---|---|---|---|
-| **A. In the app** (`Contents/Resources/mlx-runtime`): python-build-standalone CPython + pinned wheels | +0.5–0.9 GB (**VERIFY** after trimming) | Self-contained, movable (the owner's stated requirement), offline, one version tested | Big app; every `.so` must be signed (notarization later needs hardened-runtime entitlements, **VERIFY**) |
+| **A. In the app** (`Contents/Resources/mlx-runtime`): python-build-standalone CPython + pinned wheels | +0.5–0.9 GB (**measured: 538 MB; the app is 704 MB**) | Self-contained, movable (the owner's stated requirement), offline, one version tested | Big app; every `.so` must be signed (notarization later needs hardened-runtime entitlements, **VERIFY**) |
 | B. Installed on demand into `~/Library/Application Support/giga-strata/mlx-runtime` | App stays 160 MB | Small download for GGUF-only users | Needs network on first MLX serve; a second thing to version; not self-contained |
 | C. User-provided Python (Settings path, like the server override) | 0 | Trivial; good for development | Not a product answer: breaks on version drift |
 
@@ -173,18 +195,35 @@ the llama-server override). Trimming: install `mlx-vlm` with `--no-deps`, then o
 `mlx_vlm.server` imports for text and image chat (`mlx`, `transformers`, `tokenizers`, `numpy`,
 `Pillow`, `jinja2`, `sentencepiece`, `fastapi`, `starlette`, `uvicorn`, `pydantic`, `httpx`,
 `safetensors`, `huggingface_hub`, `llguidance`?). Drop `datasets`/`pyarrow`/`pandas`/`scipy`,
-`opencv`, `mlx-audio` unless an import test needs them. **VERIFY** with an import-and-serve test
-on both owner models.
+`opencv`, `mlx-audio` unless an import test needs them. **Verified** by adding packages one at a
+time until `import mlx_vlm.server` worked, then serving both owner models (text chat, and an image
+chat on the Qwen4-35B). Result: 43 packages, listed with hashes in `packaging/mlx-runtime.lock`.
+Differences from the guess above: **`mlx-audio` is needed** (`mlx_vlm/server/audio.py` imports
+it at start-up; installed without its own dependencies), and so are `requests`, `urllib3`,
+`truststore`, `cryptography`/`cffi`, `opentelemetry-api` and `httpx` (imported by `mlx_vlm` or
+`huggingface_hub` at start-up), plus `charset-normalizer` to silence a `requests` warning in
+every run log. **Not needed:** `sentencepiece`, `llguidance`, `opencv`, `datasets`, `scipy`,
+`pandas`, `pyarrow`, `sounddevice`, `miniaudio`, `kernels`, `typer`, `websockets`.
 
-New script `scripts/build-mlx-runtime.sh`:
-1. Download a pinned python-build-standalone `aarch64-apple-darwin` `install_only` build
-   (checksum-verified). CPython 3.12 or 3.13, whichever `mlx` and `mlx-vlm` publish wheels for.
-2. `pip install --no-deps -r packaging/mlx-runtime.lock` (hashes pinned). Strip `__pycache__`,
-   tests and `pip` itself.
-3. Generate `mlx_models.txt` (supported `model_type`s) for the scanner (section 3).
-4. `build.sh` copies the runtime into the bundle before signing. The self-containment gate
-   (06 section 19.1) is extended to the runtime's Mach-O files. Allowed: `/usr/lib`,
-   `/System/Library`, `@loader_path`/`@rpath` inside the runtime.
+New script `scripts/build-mlx-runtime.sh` (as built):
+1. Download the python-build-standalone `aarch64-apple-darwin` `install_only_stripped` build
+   the lock names (CPython **3.13.18**, release 20261201), and check its sha256 against the lock.
+2. `pip download --require-hashes` the locked wheels for `macosx_14_0_arm64`/`macosx_11_0_arm64`/
+   `any` only, so each pin resolves to its one hashed file, then
+   `pip install --no-deps --require-hashes --no-index`. Remove `pip`, `ensurepip`, Tk/IDLE, the
+   headers and pip's console scripts (their `#!` lines hold the build path).
+3. Drop absolute `LC_RPATH`s that wheels keep from their CI machines (Pillow's `libjpeg` had
+   `/Users/runner/...`) and re-sign that file.
+4. **Compile all `.pyc` (`--invalidation-mode unchecked-hash`) instead of stripping
+   `__pycache__`**: the app runs Python with **`-B`**, so nothing is ever written into the signed
+   `.app` and imports stay fast. Copies keep the `.pyc` valid whatever happens to file times.
+5. Generate **`mlx_models.json`** (not `.txt`): the model types and `MODEL_REMAPPING`, from
+   `giga_mlx_serve.py --list-models`. The scanner needs the remapping table as well as the names.
+6. The result, `build/mlx-runtime`, is reused until the lock or the script changes.
+   `build.sh` runs the script on macOS and `ditto`s the runtime into the bundle before signing. The
+   self-containment gate covers the runtime's `.so`/`.dylib` files and executables (61 Mach-O
+   files) and skips its ~17,000 Python sources. It now also ignores a library's own install name
+   (`otool -D`), which `otool -L` lists but is not a load; wheels leave theirs as CI paths.
 
 ## 8. Tests
 
@@ -213,14 +252,18 @@ New script `scripts/build-mlx-runtime.sh`:
 
 1. **`model` field rewrite** (decision 4): depends on `mlx_vlm.server`'s internals. Pin, and
    test on every runtime upgrade.
-2. **`--max-kv-size` semantics** differ from llama.cpp's `-c` (rotating cache). Label it
-   honestly in the UI.
-3. **Cold prefill** measured at 3 tok/s right after a reload. Measure warm before claiming speeds.
+2. **`--max-kv-size` semantics:** verified as a hard context limit (section 5), so "Context" is
+   the honest label.
+3. **Cold prefill** measured at 3 tok/s right after a reload. Warm prefill measured at 285.6 tok/s
+   (section 1); only the first request after a load is slow.
 4. **Memory beyond the working set:** MLX does not tier to SSD for ordinary checkpoints. An
    oversize model swaps or is killed. The fit check warns, and `ServerExit` must explain a
    killed (SIGKILL/jetsam) run.
-5. **Bundle size and signing:** hundreds of `.so` files. Notarization needs hardened runtime;
-   **VERIFY** whether Python needs `com.apple.security.cs.disable-library-validation`.
+5. **Bundle size and signing:** 61 Mach-O files in the runtime. Ad-hoc signing with
+   `codesign --deep` passes `codesign --verify --deep --strict`, and the app serves from
+   /Applications. Notarization (hardened runtime, and whether Python needs
+   `com.apple.security.cs.disable-library-validation`) is still **not verified**: there is no
+   Developer ID in v1.
 6. **Licenses:** `mlx`/`mlx-lm`/`mlx-vlm` MIT, `transformers` Apache-2.0, CPython PSF.
    Add them to the About window's notices.
 7. **Upstream churn:** `mlx-vlm` 0.x. Its CLI and log lines may change. The parser keys only on
@@ -229,5 +272,35 @@ New script `scripts/build-mlx-runtime.sh`:
 ## 11. Open questions (owner)
 
 None blocking. Bundling, separate rows, greyed-out unsupported folders and `mlx-vlm` only are
-decided (section 2). The app size after trimming is measured in M2. If it lands well above
-1 GB, that size gets reported to the owner.
+decided (section 2). The app size after trimming is 704 MB (section 12), under 1 GB.
+
+## 12. Implementation status (2026-12-07)
+
+Built on branch `macos-review-fixes`, not pushed. Evidence per phase:
+
+| Phase | State | Evidence |
+|---|---|---|
+| **M0** | Done (macOS); Windows/Linux by construction only | Both owner MLX folders listed from the app: `Qwen2.5-0.5B-Instruct-MLX-4bit` MLX · qwen2 · MLX 4-bit · 0.3 GB · 1 file; `Qwen4-35B-A3B-Uncensored-MLX-AD-4bit` MLX · qwen4_moe · MLX 4/8-bit · 33.1 GB · 256 experts · 7 shards. The GGUF row is unchanged. Unit tests: `test_mlx_model_reader`, `test_mlx_support`, plus `test_mlx_library` (fixture tree with a GGUF, both kinds of MLX folder, an unsupported `nosuch_arch`, a `.cache` working copy, a weights-less folder; no-engine reason). The scanner and Serve path are `#ifdef Q_OS_MACOS`; elsewhere `test_mlx_library` expects the GGUF row only. **Not run on Windows or Linux** (no CI, no push): those builds compile by construction, not by evidence |
+| **M1** | Done | Driven in the real app through the accessibility API (clicks only), with Settings → MLX Python set to an mlx-vlm 0.8.3 venv. 0.5B: Serving after ~1 s, chat with `"model":"gpt-4o"` answered, status bar 276.7 tok/s, prompt 489.7 tok/s, Stop ended the engine and closed the port. 35B: load progress over `/health` (`evaluating_layers 21/40` at 5 s), ready at 13 s, chat with `"model":"default"` answered, decode 49.5 tok/s, warm prefill 285.6 tok/s, Stop ended the engine and wired memory went back to 3.86 GiB. Run logs in `~/Library/Logs/giga-strata/server-run-*.log` hold the `[LAUNCHER] Executing command` line, the engine log and `Stopped.`. `test_mlx_launch_controller` (fake engine) covers progress, speeds, argv, a failed preload and a missing runtime |
+| **M2** | Done | `rm -rf build` then `PIP_NO_CACHE_DIR=1 scripts/build.sh release`: configure, build, deploy, server, MLX runtime (Python and 43 wheels re-downloaded and hash-checked), self-containment and sign all SUCCESS. `codesign --verify --deep --strict` passes. **App 704 MB** (runtime 538 MB). Copied to `/Applications` (old copy deleted first, then `ditto`), started with `env -i PATH=/var/empty`: the 0.5B and the 35B both served from `Contents/Resources/mlx-runtime/bin/python3` and answered chats with arbitrary model names; the signature was still valid afterwards (nothing written into the bundle) |
+| **M3** | Done | ctx 8K, KV 8-bit set in the config window and saved; prefill step 256 set in the saved config file (the form's number field could not be committed without synthetic keystrokes). Serve ran `--max-kv-size 8192 --kv-bits 8 --prefill-step-size 256`, and `/health` reported `configured_context_limit: 8192`. Fit line 9.5% under measured wired memory (section 5). GGUF-only options (memory split, GPUs, experts, advanced, MTP, projector) are hidden for MLX rows. `test_mlx_launch`, `test_mlx_fit` |
+| **M4** | Not started | Optional; skipped |
+
+Tests: 51 pass (42 before: the 9 new are the seven core `test_mlx_*` tests, `test_mlx_library`
+and `test_mlx_launch_controller`). `golden_test` passes and is unchanged.
+
+**Deviations from this plan, as built:**
+- No `/v1/completions` route exists in mlx-vlm 0.8.3; the middleware covers the twelve text
+  routes that do exist (decision 4).
+- Row type is the top-level `model_type`, not `text_config.model_type` (section 3).
+- `MlxLaunch` and the other core pieces live in `src/core/mlx/`, not `src/core/launch/`.
+- `LaunchController` stayed under 250 lines by moving Serve's prepare step to `RunStarter` and
+  run-log writing to `LaunchLog`. Model deletion moved to `ModelFiles`; an MLX folder goes to
+  the Trash instead of being deleted.
+- The resource is `mlx_models.json`, not `mlx_models.txt`, and the launch adds `-B`, with
+  precompiled `.pyc` instead of stripped `__pycache__` (section 7).
+- `--max-kv-size` turned out to be a hard limit, not a rotating cache (section 5).
+- The fit formula is unchanged although it reads 9.5% low (section 5).
+
+**Not verified:** Windows and Linux builds; notarization and hardened runtime; MTP drafts on MLX;
+the About window's license notices for the runtime (risk 6) are not added yet.

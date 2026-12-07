@@ -54,16 +54,10 @@ Result<AssembledLaunch> MlxLaunch::assemble(const MlxLaunchRequest &request,
         }
     }
     AssembledLaunch launch;
-    launch.argv = QStringList{request.python,
-                              QStringLiteral("-I"),
-                              QStringLiteral("-u"),
-                              request.serveScript,
-                              QStringLiteral("--model"),
-                              request.modelFolder,
-                              QStringLiteral("--host"),
-                              request.host,
-                              QStringLiteral("--port"),
-                              request.port};
+    launch.argv = QStringList{
+        request.python,      QStringLiteral("-I"),      QStringLiteral("-B"), QStringLiteral("-u"),
+        request.serveScript, QStringLiteral("--model"), request.modelFolder,  QStringLiteral("--host"),
+        request.host,        QStringLiteral("--port"),  request.port};
     appendOption(launch.argv, "--max-kv-size", context.value());
     appendOption(launch.argv, "--kv-bits", bits.value());
     appendOption(launch.argv, "--prefill-step-size", prefill.value());

@@ -108,7 +108,7 @@ private slots:
         QVERIFY(args.open(QIODevice::ReadOnly));
         const QString commandLine = QString::fromUtf8(args.readAll());
         QVERIFY2(commandLine.endsWith(
-                     QStringLiteral(" -I -u %1 --model %2 --host 127.0.0.1 --port %3 --max-kv-size 32768")
+                     QStringLiteral(" -I -B -u %1 --model %2 --host 127.0.0.1 --port %3 --max-kv-size 32768")
                          .arg(FakeMlxRuntime::script(world.folder.filePath(QStringLiteral("mlx-runtime"))),
                               world.model, world.port)),
                  qPrintable(commandLine));

@@ -57,7 +57,8 @@ Result<QByteArray> MlxRuntime::tableOf(const QString &python) const {
     }
     QProcess process;
     process.setProcessEnvironment(MlxLaunch::environment(QProcessEnvironment::systemEnvironment()));
-    process.start(python, {QStringLiteral("-I"), m_serveScript, QStringLiteral("--list-models")});
+    process.start(python,
+                  {QStringLiteral("-I"), QStringLiteral("-B"), m_serveScript, QStringLiteral("--list-models")});
     if (!process.waitForFinished(LIST_TIMEOUT_MS) || process.exitStatus() != QProcess::NormalExit ||
         process.exitCode() != 0) {
         process.kill();

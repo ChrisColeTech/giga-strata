@@ -22,13 +22,14 @@ private slots:
     void loopbackCommand() {
         const auto launch = MlxLaunch::assemble(request(), QProcessEnvironment());
         QVERIFY2(launch.ok(), qPrintable(launch.error()));
-        QCOMPARE(launch.value().argv,
-                 (QStringList{
-                     QStringLiteral("/App/Contents/Resources/mlx-runtime/bin/python3"), QStringLiteral("-I"),
-                     QStringLiteral("-u"), QStringLiteral("/App/Contents/Resources/giga_mlx_serve.py"),
-                     QStringLiteral("--model"), QStringLiteral("/models/Qwen2.5 0.5B"),
-                     QStringLiteral("--host"), QStringLiteral("127.0.0.1"), QStringLiteral("--port"),
-                     QStringLiteral("8080"), QStringLiteral("--max-kv-size"), QStringLiteral("32768")}));
+        QCOMPARE(
+            launch.value().argv,
+            (QStringList{QStringLiteral("/App/Contents/Resources/mlx-runtime/bin/python3"),
+                         QStringLiteral("-I"), QStringLiteral("-B"), QStringLiteral("-u"),
+                         QStringLiteral("/App/Contents/Resources/giga_mlx_serve.py"), QStringLiteral("--model"),
+                         QStringLiteral("/models/Qwen2.5 0.5B"), QStringLiteral("--host"),
+                         QStringLiteral("127.0.0.1"), QStringLiteral("--port"), QStringLiteral("8080"),
+                         QStringLiteral("--max-kv-size"), QStringLiteral("32768")}));
         QCOMPARE(launch.value().logLines.size(), 1);
         QVERIFY(launch.value().logLines[0].startsWith(QStringLiteral("[LAUNCHER] Executing command: ")));
         QVERIFY(launch.value().logLines[0].contains(QStringLiteral("\"/models/Qwen2.5 0.5B\"")));
@@ -42,7 +43,7 @@ private slots:
         lan.prefillStep = QStringLiteral("1024");
         lan.extra = QStringLiteral("--max-tokens 4096 --enable-thinking");
         const QStringList argv = MlxLaunch::assemble(lan, QProcessEnvironment()).value().argv;
-        QCOMPARE(argv.mid(6),
+        QCOMPARE(argv.mid(7),
                  (QStringList{QStringLiteral("--host"), QStringLiteral("0.0.0.0"), QStringLiteral("--port"),
                               QStringLiteral("8080"), QStringLiteral("--kv-bits"), QStringLiteral("8"),
                               QStringLiteral("--prefill-step-size"), QStringLiteral("1024"),

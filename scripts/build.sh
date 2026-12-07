@@ -74,20 +74,33 @@ echo "[DEPLOY] SUCCESS - \"$APP\" is self-contained - logs/deploy_$CONFIG.log"
 # codesign invalidates the bundle signature (mac plan 9.1).
 "$SCRIPT_DIR/stage-server.sh" "$CONFIG" || exit $?
 
+# The MLX runtime (docs/08 section 7), also before signing: build/mlx-runtime, built or reused by
+# build-mlx-runtime.sh from packaging/mlx-runtime.lock, copied whole into Contents/Resources.
+"$SCRIPT_DIR/build-mlx-runtime.sh" || exit $?
+MLX_RUNTIME="$APP/Contents/Resources/mlx-runtime"
+rm -rf "$MLX_RUNTIME"
+ditto "$ROOT/build/mlx-runtime" "$MLX_RUNTIME" || {
+    echo "[MLX-RUNTIME] FAILED - copying it into the .app"; exit 1;
+}
+
 # Self-containment gate: the .app must run after being moved anywhere (e.g. /Applications) on a
 # Mac without Qt, Homebrew or this checkout. Every Mach-O may load only system libraries or
 # something inside the bundle (@rpath/@executable_path/@loader_path), and may carry no absolute
 # rpath. macdeployqt copies every Qt SQL driver, and Qt's builds of mimer/odbc/psql link
 # /usr/local and Postgres.app; the app uses no SQL, so a plugin with an outside dependency is
-# removed. Anything else that reaches outside fails the build.
+# removed. Anything else that reaches outside fails the build. The MLX runtime's Mach-O files
+# are its .so/.dylib modules and executables; its ~17,000 Python sources are skipped unread.
 SELF_LOG="$LOGS/selfcontained_$CONFIG.log"
 : >"$SELF_LOG"
 OUTSIDE=0
 while IFS= read -r -d '' FILE; do
     file "$FILE" | grep -q 'Mach-O' || continue
     # Dependency lines are tab-indented; the unindented lines are "<file> (architecture x):"
-    # headers, one per slice of Qt's universal binaries.
+    # headers, one per slice of Qt's universal binaries. A library's own install name (otool -D)
+    # is listed too but is not a load; wheels leave theirs as their CI path.
+    OWN_ID="$(otool -D "$FILE" | grep -v ':$' || true)"
     DEPS="$(otool -L "$FILE" | grep $'^\t' | awk '{print $1}' | sort -u \
+        | grep -vxF -e "${OWN_ID:-/nonexistent}" \
         | grep -vE '^(/usr/lib/|/System/Library/|@rpath/|@executable_path/|@loader_path/)' || true)"
     RPATHS="$(otool -l "$FILE" | awk '/cmd LC_RPATH/{getline; getline; print $2}' \
         | grep -vE '^(@executable_path|@loader_path)' || true)"
@@ -100,7 +113,8 @@ while IFS= read -r -d '' FILE; do
             echo "OUTSIDE ${FILE#"$APP/"}: $DEPS $RPATHS" >>"$SELF_LOG"
             OUTSIDE=1 ;;
     esac
-done < <(find "$APP" -type f -print0)
+done < <(find "$APP" -type f \( ! -path "$MLX_RUNTIME/*" -o -name '*.so' -o -name '*.dylib' \
+    -o -perm -u+x \) -print0)
 if [ "$OUTSIDE" -ne 0 ]; then
     echo "[SELF-CONTAINED] FAILED - the bundle loads files from outside itself - logs/selfcontained_$CONFIG.log"
     grep '^OUTSIDE' "$SELF_LOG" | head -20

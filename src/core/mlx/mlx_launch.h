@@ -22,8 +22,9 @@ struct MlxLaunchRequest {
 };
 
 // The command and environment of an MLX run (MLX plan section 4):
-// <python> -I -u giga_mlx_serve.py --model <folder> --host <host> --port <port> [mapped] [extra].
-// -I keeps the user's PYTHONPATH, site-packages and current folder out of the runtime; -u stops
+// <python> -I -B -u giga_mlx_serve.py --model <folder> --host <host> --port <port> [mapped] [extra].
+// -I keeps the user's PYTHONPATH, site-packages and current folder out of the runtime; -B keeps
+// Python from writing __pycache__ into the signed .app (the runtime ships compiled); -u stops
 // Python from holding log lines back in a pipe buffer. HF_HUB_OFFLINE=1 makes a stray load target
 // fail instead of downloading.
 class MlxLaunch {

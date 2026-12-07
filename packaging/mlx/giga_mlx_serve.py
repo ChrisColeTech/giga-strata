@@ -1,7 +1,7 @@
 """Giga Strata's launcher for mlx-vlm's OpenAI-compatible server (docs/08 sections 2 and 4).
 
-    python3 -I -u giga_mlx_serve.py --model <folder> --host 127.0.0.1 --port N [mlx_vlm.server options]
-    python3 -I giga_mlx_serve.py --list-models
+    python3 -I -B -u giga_mlx_serve.py --model <folder> --host 127.0.0.1 --port N [mlx_vlm.server options]
+    python3 -I -B giga_mlx_serve.py --list-models
 
 Serving runs mlx_vlm.server's own command line unchanged, with one difference: every text
 request's "model" field is rewritten to the loaded folder. mlx-vlm treats that field as a load
