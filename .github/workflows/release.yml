@@ -1,13 +1,18 @@
 name: Release
 
-# Builds the Windows app with the repo's own scripts, runs the full test suite (unit + golden
-# parity), bundles the pinned llama-server from the owner's fork (scripts/server-release.txt,
-# published by scripts/publish-server.bat) and zips the result.
+# Builds every platform's app with the repo's own scripts, runs the full test suite (unit +
+# golden parity) on each, bundles the server from the one pin in scripts/server-release.txt and
+# publishes the three downloads together:
+#   Windows  x64 zip; the pinned fork release's prebuilt CUDA 13 llama-server (published by
+#            scripts/publish-server.bat)
+#   macOS    Apple silicon .app (zip) with the Metal llama-server built from the pinned commit and
+#            the bundled MLX runtime
+#   Linux    x86-64 AppImage and tar.gz with the CUDA 13 llama-server built from the pinned commit
 # - Every push to main builds, tests and packages. When the project version in CMakeLists.txt
 #   has no release yet, it publishes release vX.Y.Z (creating the tag at the pushed commit).
 #   When that version is already released, nothing is published: bump VERSION to release.
 #   Pushes that only touch docs or Markdown don't run it.
-# - Running it by hand builds and tests and uploads the zip as a workflow artifact; tick
+# - Running it by hand builds and tests and uploads the packages as workflow artifacts; tick
 #   "publish" to also publish, under the same rule.
 on:
   push:
@@ -28,7 +33,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the project version
+        id: read
+        run: echo "version=$(sed -n 's/^project(giga-strata VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" >> "$GITHUB_OUTPUT"
+
   windows:
+    needs: version
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -36,14 +52,6 @@ jobs:
       GIGA_STRATA_JOBS: "4"
     steps:
       - uses: actions/checkout@v4
-
-      - name: Read the project version
-        id: version
-        shell: pwsh
-        run: |
-          $match = Select-String -Path CMakeLists.txt -Pattern 'project\(giga-strata VERSION ([0-9.]+)'
-          $version = $match.Matches[0].Groups[1].Value
-          "version=$version" >> $env:GITHUB_OUTPUT
 
       - uses: actions/setup-python@v5
         with:
@@ -73,7 +81,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: logs
+          name: logs-windows
           path: logs/
 
       - name: Bundle the fork's llama-server
@@ -93,7 +101,7 @@ jobs:
         id: package
         shell: pwsh
         run: |
-          $name = "Giga-Strata-${{ steps.version.outputs.version }}-win64"
+          $name = "Giga-Strata-${{ needs.version.outputs.version }}-win64"
           $dist = "dist\$name"
           New-Item -ItemType Directory -Force $dist | Out-Null
           Copy-Item build\release\bin\* $dist -Recurse
@@ -112,21 +120,192 @@ jobs:
       - name: Upload the zip as an artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.package.outputs.name }}
+          name: release-windows
           path: ${{ steps.package.outputs.zip }}
 
+
+  macos:
+    needs: version
+    # macos-15 is the current Apple Silicon image (macos-14 arm64 runners were retired).
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      GIGA_STRATA_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The mac build scripts resolve cmake/ninja from Homebrew first, else PATH.
+      - name: Ensure cmake and ninja
+        run: brew install cmake ninja || true
+
+      - name: Tool venv (aqtinstall)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --disable-pip-version-check -q aqtinstall==3.3.0
+
+      - name: Cache Qt
+        uses: actions/cache@v4
+        with:
+          path: ~/Qt/6.8.3/macos
+          key: qt-6.8.3-clang_64
+
+      - name: Install Qt 6.8.3 (clang_64)
+        run: scripts/setup.sh
+
+      - name: Build the Metal llama-server at the pin
+        run: |
+          scripts/fetch-server-source.sh
+          scripts/build-server.sh
+
+      # build.sh stages the server and the MLX runtime into the .app, checks it is self-contained
+      # and signs it (ad hoc); run-tests.sh runs it first.
+      - name: Build release and run every test
+        run: scripts/run-tests.sh release
+
+      - name: Zip the app
+        id: package
+        run: |
+          app="build/release/bin/Giga Strata.app"
+          cat "$app/Contents/MacOS/server/BUILD_INFO.txt"
+          codesign --verify --deep --strict "$app"
+          name="Giga-Strata-${{ needs.version.outputs.version }}-macos-arm64"
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent "$app" "dist/$name.zip"
+          ls -l dist
+          echo "zip=dist/$name.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the zip as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: ${{ steps.package.outputs.zip }}
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-macos
+          path: logs/
+
+  linux:
+    needs: version
+    # 22.04 (glibc 2.35) is the floor the AppImage targets: it runs on that glibc and newer.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    env:
+      GIGA_STRATA_JOBS: "4"
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Free disk space for the CUDA toolkit
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: System packages and CUDA 13 (compiler, runtime and cuBLAS only)
+        run: |
+          wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb
+          sudo dpkg -i cuda-keyring_1.1-1_all.deb
+          sudo apt-get update -q
+          sudo apt-get install -y -q build-essential libgl1-mesa-dev libegl1 libxkbcommon-dev \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-render-util0 libxcb-xinerama0 libxcb-shape0 libxcb-randr0 libxcb-xfixes0 \
+            libfontconfig1 libdbus-1-3 file patchelf \
+            cuda-nvcc-13-0 cuda-cudart-dev-13-0 cuda-cccl-13-0 cuda-driver-dev-13-0 cuda-nvml-dev-13-0 libcublas-dev-13-0
+          echo "/usr/local/cuda/bin" >> "$GITHUB_PATH"
+
+      - name: Tool venv (cmake, ninja, aqtinstall)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --disable-pip-version-check -q cmake==4.4.4 ninja==1.13.2 aqtinstall==3.3.0
+
+      - name: Cache Qt
+        uses: actions/cache@v4
+        with:
+          path: ~/Qt/6.8.3/gcc_64
+          key: qt-6.8.3-linux_gcc_64
+
+      - name: Install Qt 6.8.3 (linux_gcc_64)
+        run: scripts/setup.sh
+
+      - name: Build the CUDA llama-server at the pin
+        run: |
+          scripts/fetch-server-source.sh
+          scripts/build-server.sh
+
+      - name: Build release and run every test
+        run: scripts/run-tests.sh release
+
+      - name: Package the AppImage and tarball
+        id: package
+        run: |
+          cat build/release/bin/server/BUILD_INFO.txt
+          scripts/package-linux.sh
+          name="Giga-Strata-${{ needs.version.outputs.version }}-linux-x86_64"
+          mkdir -p dist
+          cp build/release/Giga_Strata-*.AppImage "dist/$name.AppImage"
+          cp build/release/Giga_Strata-*.tar.gz "dist/$name.tar.gz"
+          ls -l dist
+
+      - name: Smoke-start the AppImage
+        run: |
+          app="$(ls dist/*.AppImage)"
+          # The step shell is bash -e: capture timeout's status instead of letting it abort the step.
+          code=0
+          APPIMAGE_EXTRACT_AND_RUN=1 timeout 15 "$app" > logs/appimage_smoke.log 2>&1 || code=$?
+          cat logs/appimage_smoke.log
+          echo "exit status: $code"
+          # 124: still running when timeout stopped it, which is what a healthy GUI app does.
+          test "$code" -eq 124
+
+      - name: Upload the packages as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: dist/
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-linux
+          path: logs/
+
+  publish:
+    # One release with every platform's download, only when all three built and passed.
+    needs: [version, windows, macos, linux]
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
       - name: Publish the GitHub release
-        if: github.event_name == 'push' || inputs.publish
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v${{ steps.version.outputs.version }}"
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
-            "::notice::$tag is already released; bump VERSION in CMakeLists.txt to publish a new release."
+          tag="v${{ needs.version.outputs.version }}"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "::notice::$tag is already released; bump VERSION in CMakeLists.txt to publish a new release."
             exit 0
-          }
-          $server = (Get-Content scripts\server-release.txt -Raw).Trim()
-          $notes = "Windows x64 build. Includes the bundled llama-server from $server (CUDA 13; needs an NVIDIA driver with CUDA 13 support). Unzip anywhere and run giga-strata.exe."
-          gh release create $tag "${{ steps.package.outputs.zip }}" --title "Giga Strata $tag" --notes $notes --generate-notes --target ${{ github.sha }}
+          fi
+          server="$(tr -d '[:space:]' < scripts/server-release.txt)"
+          ls -l dist
+          notes="Server: $server (the fork's llama-server, the same commit on every platform).
+
+          - **Windows x64**: unzip anywhere and run giga-strata.exe. CUDA 13 server; needs an NVIDIA driver with CUDA 13 support.
+          - **macOS (Apple silicon, macOS 14+)**: unzip and move Giga Strata.app to Applications. Metal server plus the MLX engine for MLX models. The app is not notarized: the first time, right-click it and choose Open.
+          - **Linux x86-64**: the AppImage runs as is (chmod +x); the tar.gz holds the same files (run ./AppRun). CUDA 13 server; needs an NVIDIA driver with CUDA 13 support."
+          gh release create "$tag" dist/* --title "Giga Strata $tag" --notes "$notes" --generate-notes --target "${{ github.sha }}"

@@ -37,6 +37,12 @@ fi
 BRANCH="$(git -C "$FORK" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
 COMMIT="$(git -C "$FORK" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 echo "[SERVER-BUILD] $BRANCH @ $COMMIT ($OS)"
+PIN="$(tr -d '[:space:]' <"$SCRIPT_DIR/server-release.txt")"
+PIN="${PIN#llama-server-}"
+if [ "$(git -C "$FORK" rev-parse --short=12 HEAD 2>/dev/null)" != "$PIN" ]; then
+    echo "[SERVER-BUILD] WARNING - the fork is not at the server pin ($PIN, scripts/server-release.txt);"
+    echo "  releases ship the pin. scripts/fetch-server-source.sh checks it out."
+fi
 if [ -n "$(git -C "$FORK" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
     echo "[SERVER-BUILD] WARNING - the fork has uncommitted changes; BUILD_INFO.txt will not show them"
 fi

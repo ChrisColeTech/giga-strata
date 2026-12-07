@@ -201,8 +201,8 @@ jobs:
             cuda-nvcc-13-0 cuda-cudart-dev-13-0 cuda-cccl-13-0 cuda-driver-dev-13-0 cuda-nvml-dev-13-0 libcublas-dev-13-0
           echo "/usr/local/cuda/bin" >> "$GITHUB_PATH"
 
-      - name: Fork checkout (giga-strata branch)
-        run: git clone --depth 1 -b giga-strata https://github.com/ChrisColeTech/llama.cpp third_party/llama.cpp-upstream
+      - name: Fork checkout at the server pin (scripts/server-release.txt)
+        run: scripts/fetch-server-source.sh
 
       - name: Tool venv (cmake, ninja, aqtinstall)
         run: |
