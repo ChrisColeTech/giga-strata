@@ -2,16 +2,13 @@
 
 #include "hardware/gpu_info.h"
 #include "hardware/ram_info.h"
+#include "launch/hidden_process.h"
 
 #include <QCoreApplication>
 #include <QProcess>
 #include <QRegularExpression>
 
 #include <utility>
-
-#ifdef Q_OS_WIN
-#include <windows.h>
-#endif
 
 #ifdef Q_OS_MACOS
 #include <QDateTime>
@@ -162,9 +159,9 @@ HardwareSnapshot HardwareProbe::snapshot() const {
 
 Result<QVector<Gpu>> HardwareProbe::queryGpus() const {
     QProcess process;
-    // Same as Python's CREATE_NO_WINDOW: polling must not flash a console every second.
-    process.setCreateProcessArgumentsModifier(
-        [](QProcess::CreateProcessArguments *arguments) { arguments->flags |= CREATE_NO_WINDOW; });
+    // Same as Python's CREATE_NO_WINDOW: polling must not flash a console every second (a no-op
+    // off Windows, where nvidia-smi on Linux has no console to flash).
+    HiddenProcess::configure(process);
     process.start(m_program, GpuInfo::nvidiaSmiArguments());
     if (!process.waitForStarted(TIMEOUT_MS)) {
         return Result<QVector<Gpu>>::failure(

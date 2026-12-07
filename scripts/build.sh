@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Builds every target, then deploys the Qt runtime into the .app so it runs on its own
-# (NFR-1), then stages the bundled llama-server (docs/05 section 7) when a fork is present.
+# Builds every target, then stages the bundled llama-server (docs/05 section 7) when a fork is
+# present. On macOS it also deploys the Qt runtime into the .app so it runs on its own (NFR-1),
+# checks the bundle is self-contained and ad-hoc signs it. On Linux the build folder runs against
+# the Qt install; scripts/package-linux.sh makes the self-contained AppImage (docs/07 section 8).
 # Configures first if the build dir is empty.
 # Usage: scripts/build.sh [debug|release] [target]   (default: debug, all targets)
 # Logs:  logs/build_<config>.log, logs/deploy_<config>.log, logs/server_<config>.log
@@ -48,6 +50,12 @@ if grep 'warning:' "$LOG" | grep -qv 'ld: warning:'; then
     exit 1
 fi
 echo "[BUILD] SUCCESS - $CONFIG - \"$LOG\""
+
+if [ "$OS" = "Linux" ]; then
+    # bin/giga-strata looks for bin/server/llama-server, as on Windows.
+    "$SCRIPT_DIR/stage-server.sh" "$CONFIG" || exit $?
+    exit 0
+fi
 
 APP="$BUILD_DIR/bin/Giga Strata.app"
 if [ ! -d "$APP" ]; then

@@ -23,10 +23,11 @@ QJsonValue orNull(const QJsonValue &value) {
     return value.isUndefined() ? QJsonValue() : value;
 }
 
-// macOS has no '\' separator, so derived hot/usage paths come out with '/'. Both sides are folded
-// to '/' before comparison so the Windows-recorded expected values still match (mac plan 10.2).
+// macOS and Linux have no '\' separator, so derived hot/usage paths come out with '/'. Both
+// sides are folded to '/' before comparison so the Windows-recorded expected values still match
+// (mac plan 10.2).
 QJsonValue foldSeparators(const QJsonValue &value) {
-#ifdef Q_OS_MACOS
+#ifdef Q_OS_UNIX
     if (value.isString()) {
         return QJsonValue(QString(value.toString()).replace(u'\\', u'/'));
     }

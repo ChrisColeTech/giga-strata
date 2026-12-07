@@ -54,6 +54,9 @@ TrayHost::TrayHost(const QIcon &baseIcon, QObject *parent)
     m_tray.setContextMenu(&m_menu);
     refresh();
     m_tray.show();
+#ifdef Q_OS_LINUX
+    m_isTrayAvailable = QSystemTrayIcon::isSystemTrayAvailable();
+#endif
 }
 
 void TrayHost::provide(TrayHost *instance) {

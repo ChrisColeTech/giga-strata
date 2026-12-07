@@ -20,6 +20,13 @@ public:
     static QProcessEnvironment build(const QProcessEnvironment &base, const QStringList &vendorDirectories,
                                      const QVector<int> &gpuIds);
 
+    // What the app really launches with. Windows: exactly build(). Elsewhere PATH does not find
+    // shared libraries, so the vendor folders go in front of the loader's search path instead
+    // (LD_LIBRARY_PATH on Linux, DYLD_LIBRARY_PATH on macOS, ':'-joined) and PATH is untouched
+    // (linux plan section 2). build() stays the Python-exact reference the goldens record.
+    static QProcessEnvironment forHost(const QProcessEnvironment &base, const QStringList &vendorDirectories,
+                                       const QVector<int> &gpuIds);
+
     // The CPU-only trial-load environment. Python sets CUDA_VISIBLE_DEVICES="", which Windows
     // treats as unset, so its probe initializes CUDA on every GPU; "-1" really hides them (02 D7).
     static QProcessEnvironment forProbe(const QProcessEnvironment &base, const QStringList &vendorDirectories);

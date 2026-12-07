@@ -92,7 +92,11 @@ int main(int argc, char *argv[]) {
 #endif
 
     // FR-6.3: checked before anything else loads, so a second launch exits within milliseconds.
-    SingleInstance singleInstance(SingleInstance::keyForInstallation(QCoreApplication::applicationDirPath()));
+    // An AppImage mounts at a new /tmp/.mount_* folder on every launch, so its own file is the
+    // installation identity there (linux plan section 8).
+    const QString appImage = qEnvironmentVariable("APPIMAGE");
+    SingleInstance singleInstance(
+        SingleInstance::keyForInstallation(appImage.isEmpty() ? QCoreApplication::applicationDirPath() : appImage));
     if (!singleInstance.claim()) {
         return 0;
     }
@@ -101,14 +105,24 @@ int main(int argc, char *argv[]) {
     // QStandardPaths; a checkout keeps the project-root layout (mac plan section 6).
     const QString applicationDirectory = QCoreApplication::applicationDirPath();
     bool isBundled = false;
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS)
     isBundled = applicationDirectory.endsWith(QStringLiteral("/Contents/MacOS"));
+#elif defined(Q_OS_LINUX)
+    // An AppImage (read-only mount) or an install outside a checkout (linux plan section 6).
+    const QString checkout = Paths::findProjectRoot(applicationDirectory);
+    isBundled = qEnvironmentVariableIsSet("APPIMAGE")
+                || !QFileInfo::exists(QDir(checkout).filePath(QStringLiteral("src/main.cpp")));
 #endif
+    // ~/Library/Application Support/giga-strata on macOS, $XDG_DATA_HOME/giga-strata on Linux.
     const QString dataRoot =
         QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/giga-strata");
-#ifdef Q_OS_MACOS
+#if defined(Q_OS_MACOS)
     // Qt has no log-location enum; macOS convention is ~/Library/Logs.
     const QString logRoot = QDir::homePath() + QStringLiteral("/Library/Logs/giga-strata");
+#elif defined(Q_OS_LINUX)
+    // XDG keeps logs as state: $XDG_STATE_HOME, default ~/.local/state (Qt has no enum for it).
+    const QString stateHome = qEnvironmentVariable("XDG_STATE_HOME", QDir::homePath() + QStringLiteral("/.local/state"));
+    const QString logRoot = stateHome + QStringLiteral("/giga-strata/logs");
 #else
     const QString logRoot = dataRoot + QStringLiteral("/logs");
 #endif

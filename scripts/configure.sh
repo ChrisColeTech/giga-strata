@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates build/debug or build/release with CMake + Ninja + Qt (arm64, macOS).
+# Generates build/debug or build/release with CMake + Ninja + Qt (arm64 macOS or x86-64/arm64 Linux).
 # Usage: scripts/configure.sh [debug|release]     (default: debug)
 # Log:   logs/configure_<config>.log
 set -uo pipefail
@@ -25,12 +25,16 @@ if [ ! -f "$ROOT/CMakeLists.txt" ]; then
     exit 1
 fi
 
+PLATFORM_ARGS=()
+if [ "$OS" = "Darwin" ]; then
+    PLATFORM_ARGS=(-DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0)
+fi
+
 "$CMAKE" -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
     -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
     -DCMAKE_MAKE_PROGRAM="$NINJA" \
     -DCMAKE_PREFIX_PATH="$QT_DIR" \
-    -DCMAKE_OSX_ARCHITECTURES=arm64 \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+    "${PLATFORM_ARGS[@]}" \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >"$LOG" 2>&1 || {
     echo "[CONFIGURE] FAILED - logs/configure_${CONFIG}.log"; grep -i "error" "$LOG" | head -20; exit 1;
 }

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Giga Strata
+GenericName=MoE model launcher
+Comment=Plan and serve huge Mixture-of-Experts GGUF models with llama.cpp
+Exec=giga-strata
+Icon=giga-strata
+Terminal=false
+Categories=Development;Utility;
+StartupWMClass=giga-strata

@@ -19,6 +19,7 @@ private:
     struct World {
         QTemporaryDir folder;
         QStringList started;
+        bool isStartFailing = false;
         QList<QUrl> opened;
         std::unique_ptr<SettingsStore> settings;
         std::unique_ptr<ModelConfigStore> configs;
@@ -43,7 +44,7 @@ private:
             ShellActions shell;
             shell.startDetached = [this](const QString &program, const QStringList &arguments) {
                 started.append(program + u' ' + arguments.join(u' '));
-                return true;
+                return !isStartFailing;
             };
             shell.openUrl = [this](const QUrl &url) {
                 opened.append(url);
@@ -111,12 +112,45 @@ private slots:
         world.library->revealInExplorer(world.big);
 #ifdef Q_OS_WIN
         QCOMPARE(world.started, QStringList{QStringLiteral("explorer.exe /select,\"%1\"").arg(world.big)});
-#else
+#elif defined(Q_OS_MACOS)
         QCOMPARE(world.started, QStringList{QStringLiteral("open -R %1").arg(world.big)});
+#else
+        const QString expected = QStringLiteral("dbus-send --session --dest=org.freedesktop.FileManager1 "
+                                                "--type=method_call /org/freedesktop/FileManager1 "
+                                                "org.freedesktop.FileManager1.ShowItems array:string:%1 string:")
+                                     .arg(QUrl::fromLocalFile(world.big).toString(QUrl::FullyEncoded));
+        QCOMPARE(world.started, QStringList{expected});
+        QVERIFY(world.opened.isEmpty());
 #endif
         world.library->openConfigFile(world.big);
         QCOMPARE(world.opened, QList<QUrl>{QUrl::fromLocalFile(world.configs->configPath(world.big))});
         QVERIFY(QFile::exists(world.configs->configPath(world.big)));
+    }
+
+#ifdef Q_OS_LINUX
+    // No session bus or dbus-send: reveal falls back to opening the containing folder.
+    void revealFallsBackToTheFolder() {
+        World world;
+        QVERIFY(world.scan());
+        world.isStartFailing = true;
+        world.library->revealInExplorer(world.big);
+        QCOMPARE(world.opened, QList<QUrl>{QUrl::fromLocalFile(QFileInfo(world.big).absolutePath())});
+    }
+#endif
+
+    // Folder identity follows the file system's case rule.
+    void folderCaseFollowsThePlatform() {
+        World world;
+        const QString lower = QDir::cleanPath(world.folder.filePath(QStringLiteral("cased")));
+        const QString upper = QDir::cleanPath(world.folder.filePath(QStringLiteral("CASED")));
+        const qsizetype before = world.library->folders().size();
+        world.library->addFolder(QUrl::fromLocalFile(lower));
+        world.library->addFolder(QUrl::fromLocalFile(upper));
+#ifdef Q_OS_LINUX
+        QCOMPARE(world.library->folders().size(), before + 2);
+#else
+        QCOMPARE(world.library->folders().size(), before + 1);
+#endif
     }
 
     void deleteRemovesEveryShardAndTheConfig() {

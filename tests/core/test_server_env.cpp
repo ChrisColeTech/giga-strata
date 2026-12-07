@@ -52,6 +52,29 @@ private slots:
         QCOMPARE(probe.value(QStringLiteral("PATH")), QStringLiteral("C:\\v;C:\\x"));
         QCOMPARE(probe.value(QStringLiteral("CUDA_DEVICE_ORDER")), QStringLiteral("PCI_BUS_ID"));
     }
+
+    // The app's real environment: Windows is the reference; elsewhere vendor folders are library
+    // search paths, PATH is left alone and an existing search path is kept after them.
+    void hostEnvironmentPutsVendorFoldersWhereTheLoaderLooks() {
+        QProcessEnvironment base;
+        base.insert(QStringLiteral("PATH"), QStringLiteral("/usr/bin"));
+#ifdef Q_OS_WIN
+        const QProcessEnvironment host = ServerEnv::forHost(base, {QStringLiteral("C:\\v")}, {0});
+        QCOMPARE(host.value(QStringLiteral("PATH")), QStringLiteral("C:\\v;/usr/bin"));
+#else
+#ifdef Q_OS_MACOS
+        const QString variable = QStringLiteral("DYLD_LIBRARY_PATH");
+#else
+        const QString variable = QStringLiteral("LD_LIBRARY_PATH");
+#endif
+        base.insert(variable, QStringLiteral("/opt/cuda/lib64"));
+        const QProcessEnvironment host = ServerEnv::forHost(base, {QStringLiteral("/lms/vendor/cuda12")}, {0, 1});
+        QCOMPARE(host.value(QStringLiteral("PATH")), QStringLiteral("/usr/bin"));
+        QCOMPARE(host.value(variable), QStringLiteral("/lms/vendor/cuda12:/opt/cuda/lib64"));
+        QCOMPARE(host.value(QStringLiteral("CUDA_VISIBLE_DEVICES")), QStringLiteral("0,1"));
+        QCOMPARE(ServerEnv::forHost(base, {}, {0}).value(variable), QStringLiteral("/opt/cuda/lib64"));
+#endif
+    }
 };
 
 QTEST_APPLESS_MAIN(TestServerEnv)

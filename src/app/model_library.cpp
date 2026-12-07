@@ -13,6 +13,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QJSEngine>
 #include <QJSValue>
@@ -73,10 +74,22 @@ QStringList ModelLibrary::activeFilters() const {
     return roles;
 }
 
+namespace {
+
+// Folder identity follows the file system: Windows and macOS (APFS default) ignore case, Linux
+// file systems do not, so /models/A and /models/a are two folders there.
+#ifdef Q_OS_LINUX
+constexpr Qt::CaseSensitivity FOLDER_CASE = Qt::CaseSensitive;
+#else
+constexpr Qt::CaseSensitivity FOLDER_CASE = Qt::CaseInsensitive;
+#endif
+
+} // namespace
+
 void ModelLibrary::addFolder(const QUrl &folder) {
     const QString path = QDir::toNativeSeparators(QDir::cleanPath(folder.toLocalFile()));
     QStringList current = folders();
-    if (path.isEmpty() || current.contains(path, Qt::CaseInsensitive)) {
+    if (path.isEmpty() || current.contains(path, FOLDER_CASE)) {
         return;
     }
     current.append(path);
@@ -86,7 +99,7 @@ void ModelLibrary::addFolder(const QUrl &folder) {
 
 void ModelLibrary::removeFolder(const QString &folder) {
     QStringList current = folders();
-    current.removeIf([&folder](const QString &path) { return path.compare(folder, Qt::CaseInsensitive) == 0; });
+    current.removeIf([&folder](const QString &path) { return path.compare(folder, FOLDER_CASE) == 0; });
     m_settings.setModelFolders(current);
     m_settings.commitModelFolders();
 }
@@ -144,13 +157,23 @@ void ModelLibrary::clearFilters() {
 void ModelLibrary::revealInExplorer(const QString &path) {
     const QString native = QDir::toNativeSeparators(path);
 #ifdef Q_OS_WIN
-    const QString program = QStringLiteral("explorer.exe");
-    const QStringList arguments{QStringLiteral("/select,\"%1\"").arg(native)};
+    const bool isShown = m_shell.startDetached(QStringLiteral("explorer.exe"),
+                                               {QStringLiteral("/select,\"%1\"").arg(native)});
+#elif defined(Q_OS_MACOS)
+    const bool isShown = m_shell.startDetached(QStringLiteral("open"), {QStringLiteral("-R"), native});
 #else
-    const QString program = QStringLiteral("open");
-    const QStringList arguments{QStringLiteral("-R"), native};
+    // The freedesktop FileManager1 interface selects the file in Nautilus, Dolphin, Nemo, Thunar
+    // and Caja; without a session bus (or dbus-send) fall back to opening the folder.
+    const QString item = QStringLiteral("array:string:") + QUrl::fromLocalFile(native).toString(QUrl::FullyEncoded);
+    const bool isShown =
+        m_shell.startDetached(QStringLiteral("dbus-send"),
+                              {QStringLiteral("--session"), QStringLiteral("--dest=org.freedesktop.FileManager1"),
+                               QStringLiteral("--type=method_call"), QStringLiteral("/org/freedesktop/FileManager1"),
+                               QStringLiteral("org.freedesktop.FileManager1.ShowItems"), item,
+                               QStringLiteral("string:")})
+        || m_shell.openUrl(QUrl::fromLocalFile(QFileInfo(native).absolutePath()));
 #endif
-    if (!m_shell.startDetached(program, arguments)) {
+    if (!isShown) {
         emit errorOccurred(translated("Could not open the file browser at %1.").arg(native));
     }
 }

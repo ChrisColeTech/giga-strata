@@ -38,7 +38,7 @@ Result<AssembledLaunch> LaunchPreparer::prepare(const PlanJobResult &result, con
         return Result<AssembledLaunch>::failure(hotFile.error());
     }
     const QProcessEnvironment environment =
-        ServerEnv::build(QProcessEnvironment::systemEnvironment(),
+        ServerEnv::forHost(QProcessEnvironment::systemEnvironment(),
                          ServerEnv::vendorDllDirectories(build.environment(), binary), settings.gpuIds);
     return LaunchAssembler::assemble(settings, result.run, binary, result.flags, environment, usageDirectory);
 }

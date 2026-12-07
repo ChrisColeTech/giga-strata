@@ -11,7 +11,8 @@ class TestHardwareProbe : public QObject {
     Q_OBJECT
 
 private slots:
-#ifdef Q_OS_WIN
+#ifndef Q_OS_MACOS
+    // Windows and Linux both read NVIDIA GPUs through nvidia-smi.
     void missingProgramFailsWithSentence() {
         const HardwareProbe probe(QStringLiteral("giga-strata-no-such-nvidia-smi"));
         const Result<QVector<Gpu>> gpus = probe.queryGpus();
