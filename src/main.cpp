@@ -4,6 +4,7 @@
 #include "launch/local_server_environment.h"
 #include "launch_controller.h"
 #include "log_model.h"
+#include "mlx_runtime.h"
 #include "model_config_store.h"
 #include "model_library.h"
 #include "monitor_controller.h"
@@ -142,8 +143,17 @@ int main(int argc, char *argv[]) {
 #endif
     ServerBuild serverBuild(serverEnvironment,
                             QDir::toNativeSeparators(QDir(applicationDirectory).filePath(bundledServer)));
+#ifdef Q_OS_MACOS
+    // MLX models (docs/08): Contents/Resources holds the runtime and its launcher script.
+    const QDir resources(QDir(applicationDirectory).filePath(QStringLiteral("../Resources")));
+    MlxRuntime mlxRuntime(QDir::cleanPath(resources.filePath(QStringLiteral("mlx-runtime/bin/python3"))),
+                          QDir::cleanPath(resources.filePath(QStringLiteral("giga_mlx_serve.py"))));
+    MlxRuntime *mlx = &mlxRuntime;
+#else
+    MlxRuntime *mlx = nullptr;  // MLX runs on Apple silicon only
+#endif
     const PlanningContext planning{&serverBuild, &shards, paths.modelsDirectory(), paths.usageDirectory(),
-                                   paths.hotDirectory()};
+                                   paths.hotDirectory(), mlx};
 
     SystemInfo systemInfo(nullptr);
     SystemInfo::provide(&systemInfo);
@@ -180,7 +190,7 @@ int main(int argc, char *argv[]) {
     PlannerRunner planner(configs, settings, planning, [&monitor] { return monitor.snapshot(); });
     PlannerRunner::provide(&planner);
     QObject::connect(&monitor, &MonitorController::readingChanged, &planner, &PlannerRunner::onHardwareChanged);
-    ModelLibrary library(settings, configs, paths.usageDirectory(), ShellActions::system());
+    ModelLibrary library(settings, configs, paths.usageDirectory(), ShellActions::system(), mlx);
     ModelLibrary::provide(&library);
     // Run takes its own reading: VRAM a just-stopped server held must count as free.
     LaunchController launcher(configs, settings, planning,

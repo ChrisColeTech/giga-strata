@@ -5,7 +5,8 @@ import GigaStrata.App
 // A model's parameters as one property grid (04 sections 4 and 7.3): the live memory bars first,
 // then MAIN, EXPERT USAGE and ADVANCED scrolling above a footer pinned at the bottom that says
 // whether the edits are saved, Discard (back to the saved config) and the one commit (Save in the
-// Model config window, Save & Reload in the Parameters panel).
+// Model config window, Save & Reload in the Parameters panel). An MLX model (docs/08 section 5)
+// shows its own short form instead of the llama.cpp sections.
 ColumnLayout {
     id: root
 
@@ -21,19 +22,28 @@ ColumnLayout {
         Layout.fillHeight: true
 
         MemorySplit {
+            visible: !PlannerRunner.isMlx
             Layout.topMargin: Theme.space1
         }
 
         ParametersMain {
+            visible: !PlannerRunner.isMlx
             Layout.topMargin: Theme.space2
         }
 
         ParametersExperts {
+            visible: !PlannerRunner.isMlx
             Layout.topMargin: Theme.space2
         }
 
         ParametersAdvanced {
+            visible: !PlannerRunner.isMlx
             Layout.topMargin: Theme.space2
+        }
+
+        ParametersMlx {
+            visible: PlannerRunner.isMlx
+            Layout.topMargin: Theme.space1
         }
     }
 

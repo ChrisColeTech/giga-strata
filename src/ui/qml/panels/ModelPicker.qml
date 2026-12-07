@@ -7,7 +7,7 @@ import GigaStrata.App
 
 // The Serving screen's model picker (04 section 5, `▼ <model>`): a field-shaped trigger showing
 // the chosen model; its popup lists the library's models (single choice, a press picks and
-// closes). The page owns the choice.
+// closes). The page owns the choice. A model the MLX engine cannot run is listed but disabled.
 Basic.AbstractButton {
     id: root
 
@@ -79,8 +79,10 @@ Basic.AbstractButton {
                 id: choice
                 required property string name
                 required property string path
+                required property string unsupportedReason
 
                 width: rows.width
+                enabled: unsupportedReason === ""
                 implicitHeight: Theme.menuItemHeight
                 Accessible.role: Accessible.ListItem
                 Accessible.name: name
@@ -111,7 +113,7 @@ Basic.AbstractButton {
                         text: choice.name
                         font.family: Theme.uiFamily
                         font.pointSize: Theme.bodySize
-                        color: Theme.text1
+                        color: choice.enabled ? Theme.text1 : Theme.text3
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }

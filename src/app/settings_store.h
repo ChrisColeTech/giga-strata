@@ -46,6 +46,8 @@ class SettingsStore : public QObject {
     Q_PROPERTY(QStringList modelFolders READ modelFolders WRITE setModelFolders NOTIFY valuesChanged)
     Q_PROPERTY(bool serveOnLan READ serveOnLan WRITE setServeOnLan NOTIFY valuesChanged)
     Q_PROPERTY(QString serverOverride READ serverOverride WRITE setServerOverride NOTIFY valuesChanged)
+    // macOS: a Python with mlx-vlm to run MLX models instead of the bundled runtime (docs/08 section 7, C).
+    Q_PROPERTY(QString mlxPython READ mlxPython WRITE setMlxPython NOTIFY valuesChanged)
     Q_PROPERTY(QString reduceMotion READ reduceMotion WRITE setReduceMotion NOTIFY valuesChanged)
     Q_PROPERTY(bool keepServingInTray READ keepServingInTray WRITE setKeepServingInTray NOTIFY valuesChanged)
     Q_PROPERTY(bool minimizeToTray READ minimizeToTray WRITE setMinimizeToTray NOTIFY valuesChanged)
@@ -91,6 +93,7 @@ public:
     static constexpr QLatin1StringView KEY_IS_PARAMETERS_OPEN{"is_parameters_open"};
     static constexpr QLatin1StringView KEY_GPU_HEADROOM{"gpu_headroom"};
     static constexpr QLatin1StringView KEY_MODEL_COLUMN_WIDTHS{"model_column_widths"};
+    static constexpr QLatin1StringView KEY_MLX_PYTHON{"mlx_python"};
     static constexpr double DEFAULT_LOG_DRAWER_HEIGHT = 0;  // 0: the log fills the Serving screen's remaining height
     static constexpr double DEFAULT_PARAMETERS_PANEL_WIDTH = 420;
     static constexpr int SAVE_DEBOUNCE_MS = 800;
@@ -123,6 +126,7 @@ public:
     QStringList modelFolders() const;
     bool serveOnLan() const;
     QString serverOverride() const { return text(KEY_SERVER_OVERRIDE); }
+    QString mlxPython() const { return text(KEY_MLX_PYTHON); }
     QString reduceMotion() const;
     bool keepServingInTray() const { return m_document.value(KEY_KEEP_SERVING_IN_TRAY).toBool(true); }
     bool minimizeToTray() const { return flag(KEY_MINIMIZE_TO_TRAY); }
@@ -162,6 +166,7 @@ public:
     // Also sets host: 0.0.0.0 on the LAN, 127.0.0.1 for this PC only (05 section 6).
     void setServeOnLan(bool isOn);
     void setServerOverride(const QString &path) { store(KEY_SERVER_OVERRIDE, path); }
+    void setMlxPython(const QString &path) { store(KEY_MLX_PYTHON, path); }
     void setReduceMotion(const QString &mode);
     void setKeepServingInTray(bool isOn) { store(KEY_KEEP_SERVING_IN_TRAY, isOn); }
     void setMinimizeToTray(bool isOn) { store(KEY_MINIMIZE_TO_TRAY, isOn); }

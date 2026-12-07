@@ -5,6 +5,7 @@
 #include "server_build.h"
 #include "settings_store.h"
 
+#include <QFileInfo>
 #include <QJSEngine>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -51,6 +52,14 @@ PlannerRunner *PlannerRunner::create(QQmlEngine *, QJSEngine *) {
     Q_ASSERT_X(s_instance, "PlannerRunner::create", "main.cpp must call PlannerRunner::provide() before loading QML");
     QJSEngine::setObjectOwnership(s_instance, QJSEngine::CppOwnership);
     return s_instance;
+}
+
+bool PlannerRunner::isMlx() const {
+#ifdef Q_OS_MACOS
+    return !m_modelPath.isEmpty() && QFileInfo(m_modelPath).isDir();
+#else
+    return false;
+#endif
 }
 
 void PlannerRunner::setModelPath(const QString &modelPath) {

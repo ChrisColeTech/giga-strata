@@ -1,0 +1,62 @@
+INFO:     Started server process [18838]
+INFO:     Waiting for application startup.
+2026-12-07 04:06:33,089 - INFO - Pre-loading language model: /models/Qwen2.5-0.5B-Instruct-MLX-4bit
+INFO:     Application startup complete.
+2026-12-07 04:06:33,090 - INFO - Loading model: /models/Qwen2.5-0.5B-Instruct-MLX-4bit
+INFO:     Uvicorn running on http://127.0.0.1:18731 (Press CTRL+C to quit)
+2026-12-07 04:06:33,582 - INFO - Model and processor loaded successfully.
+2026-12-07 04:06:33,583 - INFO - Language model ready.
+2026-12-07 04:07:02,414 - INFO - Request started: endpoint=/chat/completions model=/models/Qwen2.5-0.5B-Instruct-MLX-4bit stream=False in_flight=1
+2026-12-07 04:07:02,414 - INFO - Generation queued: request=128223390 prompt_tokens=36 max_tokens=20 images=0 audio=0 videos=0
+2026-12-07 04:07:02,414 - INFO - Prefill started: request=128223390 backend=continuous_batching prompt_tokens=36 images=0 audio=0 videos=0
+2026-12-07 04:07:02,918 - INFO - Prefill progress: request=128223390 tokens=35/36 (97.2%)
+2026-12-07 04:07:03,202 - INFO - Prefill completed: request=128223390 prompt_tokens=36 cached_tokens=0 elapsed=0.786s rate=45.8 tok/s
+2026-12-07 04:07:03,247 - INFO - Decode started: request=128223390 time_to_first_token=0.833s
+2026-12-07 04:07:03,309 - INFO - Decode completed: request=128223390 generated_tokens=4 elapsed=0.062s rate=48.4 tok/s finish_reason=stop
+2026-12-07 04:07:03,342 - INFO - Request completed: endpoint=/chat/completions model=/models/Qwen2.5-0.5B-Instruct-MLX-4bit stream=False backend=continuous_batching prompt_tokens=36 generated_tokens=4 elapsed=0.936s prefill=45.8 tok/s decode=64.6 tok/s finish_reason=stop in_flight=0
+INFO:     127.0.0.1:60612 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+2026-12-07 04:07:03,356 - INFO - Request started: endpoint=/chat/completions model=/models/Qwen2.5-0.5B-Instruct-MLX-4bit stream=False in_flight=1
+2026-12-07 04:07:03,356 - INFO - Generation queued: request=112aefbb0 prompt_tokens=31 max_tokens=10 images=0 audio=0 videos=0
+2026-12-07 04:07:03,356 - INFO - Prefill started: request=112aefbb0 backend=continuous_batching prompt_tokens=31 images=0 audio=0 videos=0
+2026-12-07 04:07:03,362 - INFO - Prefill progress: request=112aefbb0 tokens=30/31 (96.8%)
+2026-12-07 04:07:03,369 - INFO - Prefill completed: request=112aefbb0 prompt_tokens=31 cached_tokens=0 elapsed=0.012s rate=2550.6 tok/s
+2026-12-07 04:07:03,372 - INFO - Decode started: request=112aefbb0 time_to_first_token=0.016s
+2026-12-07 04:07:03,397 - INFO - Decode completed: request=112aefbb0 generated_tokens=10 elapsed=0.025s rate=360.9 tok/s finish_reason=stop
+2026-12-07 04:07:03,428 - INFO - Request completed: endpoint=/chat/completions model=/models/Qwen2.5-0.5B-Instruct-MLX-4bit stream=False backend=continuous_batching prompt_tokens=31 generated_tokens=10 elapsed=0.074s prefill=2550.6 tok/s decode=401.0 tok/s finish_reason=stop in_flight=0
+INFO:     127.0.0.1:60613 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+2026-12-07 04:07:03,444 - INFO - Request started: endpoint=/responses model=/models/Qwen2.5-0.5B-Instruct-MLX-4bit stream=False in_flight=1
+2026-12-07 04:07:03,444 - INFO - Generation queued: request=112aece90 prompt_tokens=33 max_tokens=10 images=0 audio=0 videos=0
+2026-12-07 04:07:03,444 - INFO - Prefill started: request=112aece90 backend=continuous_batching prompt_tokens=33 images=0 audio=0 videos=0
+2026-12-07 04:07:03,511 - INFO - Prefill progress: request=112aece90 tokens=32/33 (97.0%)
+2026-12-07 04:07:03,516 - INFO - Prefill completed: request=112aece90 prompt_tokens=33 cached_tokens=0 elapsed=0.071s rate=466.6 tok/s
+2026-12-07 04:07:03,518 - INFO - Decode started: request=112aece90 time_to_first_token=0.074s
+2026-12-07 04:07:03,542 - INFO - Decode completed: request=112aece90 generated_tokens=10 elapsed=0.024s rate=373.6 tok/s finish_reason=length
+2026-12-07 04:07:03,575 - INFO - Request completed: endpoint=/responses model=/models/Qwen2.5-0.5B-Instruct-MLX-4bit stream=False backend=continuous_batching prompt_tokens=33 generated_tokens=10 elapsed=0.131s prefill=466.6 tok/s decode=415.1 tok/s finish_reason=length in_flight=0
+INFO:     127.0.0.1:60614 - "POST /v1/responses HTTP/1.1" 200 OK
+2026-12-07 04:07:03,589 - INFO - Request started: endpoint=/v1/messages model=/models/Qwen2.5-0.5B-Instruct-MLX-4bit stream=False in_flight=1
+2026-12-07 04:07:03,589 - INFO - Generation queued: request=121ed6690 prompt_tokens=33 max_tokens=10 images=0 audio=0 videos=0
+2026-12-07 04:07:03,589 - INFO - Prefill started: request=121ed6690 backend=continuous_batching prompt_tokens=33 images=0 audio=0 videos=0
+2026-12-07 04:07:03,596 - INFO - Prefill progress: request=121ed6690 tokens=32/33 (97.0%)
+2026-12-07 04:07:03,601 - INFO - Prefill completed: request=121ed6690 prompt_tokens=33 cached_tokens=0 elapsed=0.010s rate=3156.0 tok/s
+2026-12-07 04:07:03,603 - INFO - Decode started: request=121ed6690 time_to_first_token=0.014s
+2026-12-07 04:07:03,627 - INFO - Decode completed: request=121ed6690 generated_tokens=10 elapsed=0.024s rate=375.3 tok/s finish_reason=length
+2026-12-07 04:07:03,627 - INFO - Request completed: endpoint=/v1/messages model=/models/Qwen2.5-0.5B-Instruct-MLX-4bit stream=False backend=continuous_batching prompt_tokens=33 generated_tokens=10 elapsed=0.039s prefill=3156.0 tok/s decode=417.0 tok/s finish_reason=max_tokens in_flight=0
+INFO:     127.0.0.1:60615 - "POST /v1/messages HTTP/1.1" 200 OK
+2026-12-07 04:07:03,674 - INFO - Request started: endpoint=/chat/completions model=/models/Qwen2.5-0.5B-Instruct-MLX-4bit stream=True in_flight=1
+INFO:     127.0.0.1:60616 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+2026-12-07 04:07:03,674 - INFO - Generation queued: request=1281f46b0 prompt_tokens=33 max_tokens=12 images=0 audio=0 videos=0
+2026-12-07 04:07:03,674 - INFO - Prefill started: request=1281f46b0 backend=continuous_batching prompt_tokens=33 images=0 audio=0 videos=0
+2026-12-07 04:07:03,681 - INFO - Prefill progress: request=1281f46b0 tokens=32/33 (97.0%)
+2026-12-07 04:07:03,686 - INFO - Prefill completed: request=1281f46b0 prompt_tokens=33 cached_tokens=0 elapsed=0.011s rate=3120.7 tok/s
+2026-12-07 04:07:03,688 - INFO - Decode started: request=1281f46b0 time_to_first_token=0.014s
+2026-12-07 04:07:03,710 - INFO - Decode progress: request=1281f46b0 generated_tokens=10 elapsed=0.021s rate=400.6 tok/s
+2026-12-07 04:07:03,717 - INFO - Decode completed: request=1281f46b0 generated_tokens=12 elapsed=0.029s rate=378.9 tok/s finish_reason=length
+2026-12-07 04:07:03,718 - INFO - Request completed: endpoint=/chat/completions model=/models/Qwen2.5-0.5B-Instruct-MLX-4bit stream=True backend=continuous_batching prompt_tokens=33 generated_tokens=12 elapsed=0.045s prefill=3120.7 tok/s decode=413.4 tok/s finish_reason=length in_flight=0
+INFO:     127.0.0.1:60617 - "POST /v1/completions HTTP/1.1" 404 Not Found
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+2026-12-07 04:07:07,197 - INFO - Unloading text_generation model: /models/Qwen2.5-0.5B-Instruct-MLX-4bit (adapter=None)
+2026-12-07 04:07:07,197 - INFO - Stopping response generator.
+2026-12-07 04:07:07,287 - INFO - Model caches cleared.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [18838]

@@ -1,24 +1,25 @@
 #include "model_library.h"
 
+#include "mlx_runtime.h"
 #include "model_config_store.h"
+#include "model_files.h"
 #include "model_scanner.h"
 #include "settings_store.h"
 
 #include "common/model_names.h"
 #include "gguf/local_model_source.h"
 #include "gguf/shard_cache.h"
-#include "gguf/shard_finder.h"
 
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDir>
-#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QJSEngine>
 #include <QJSValue>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <optional>
 #include <utility>
 
 namespace {
@@ -31,12 +32,19 @@ QString translated(const char *text) {
     return QCoreApplication::translate("ModelLibrary", text);
 }
 
+// Shown on every MLX row when the app has no MLX engine to ask (docs/08 section 3).
+QString missingEngineReason(const QString &detail) {
+    return translated("No MLX engine to run it: %1 Rebuild with scripts/build-mlx-runtime.sh, or choose an MLX "
+                      "Python in Settings > Server.")
+        .arg(detail);
+}
+
 } // namespace
 
 ModelLibrary::ModelLibrary(SettingsStore &settings, ModelConfigStore &configs, QString usageDirectory,
-                           ShellActions shell, QObject *parent)
+                           ShellActions shell, MlxRuntime *mlx, QObject *parent)
     : QObject(parent), m_settings(settings), m_configs(configs), m_usageDirectory(std::move(usageDirectory)),
-      m_shell(std::move(shell)) {
+      m_shell(std::move(shell)), m_mlx(mlx) {
     m_proxy.setSourceModel(&m_table);
     m_proxy.setSortRole(ModelTableModel::NameRole);
     m_proxy.sort(0, Qt::AscendingOrder);
@@ -111,9 +119,19 @@ void ModelLibrary::rescan() {
     }
     const QStringList scanned = folders();
     const QString usageDirectory = m_usageDirectory;
-    m_watcher.setFuture(QtConcurrent::run([scanned, usageDirectory] {
+    MlxRuntime *mlx = m_mlx;
+    const QString python = mlx ? mlx->pythonFor(m_settings.mlxPython()) : QString();
+    m_watcher.setFuture(QtConcurrent::run([scanned, usageDirectory, mlx, python] {
         ShardCache cache(SCAN_CACHE_CAPACITY);
-        return ModelScanner::scan(LocalModelSource(&cache), scanned, usageDirectory);
+        MlxCatalog catalog;
+        std::optional<MlxSupport> support;
+        if (mlx) {
+            const auto table = mlx->supportFor(python);
+            support = table.ok() ? std::optional<MlxSupport>(table.value()) : std::nullopt;
+            catalog = {true, support ? &*support : nullptr,
+                       table.ok() ? QString() : missingEngineReason(table.error())};
+        }
+        return ModelScanner::scan(LocalModelSource(&cache), scanned, usageDirectory, catalog);
     }));
     emit isScanningChanged();
 }
@@ -197,15 +215,10 @@ void ModelLibrary::openConfigFile(const QString &path) {
 }
 
 void ModelLibrary::deleteModel(const QString &path) {
-    const auto shards = ShardFinder::shardPaths(LocalModelSource(), path);
-    const QStringList files = shards.ok() ? shards.value() : QStringList{path};
-    for (const QString &file : files) {
-        if (QFile::exists(file) && !QFile::remove(file)) {
-            emit errorOccurred(translated("Could not delete %1. Stop the server if it is using this model, then "
-                                          "try again.")
-                                   .arg(QDir::toNativeSeparators(file)));
-            return;
-        }
+    const Result<void> removed = ModelFiles::remove(path);
+    if (!removed.ok()) {
+        emit errorOccurred(removed.error());
+        return;
     }
     if (!m_configs.remove(path)) {
         emit errorOccurred(translated("The model files were deleted, but its settings file %1 could not be.")
@@ -218,7 +231,7 @@ void ModelLibrary::deleteModel(const QString &path) {
 }
 
 void ModelLibrary::onSettingChanged(const QString &key) {
-    if (key == SettingsStore::KEY_MODEL_FOLDERS) {
+    if (key == SettingsStore::KEY_MODEL_FOLDERS || key == SettingsStore::KEY_MLX_PYTHON) {
         emit foldersChanged();
         rescan();
     }

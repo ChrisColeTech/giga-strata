@@ -2,25 +2,33 @@
 
 #include "launch/launch_assembler.h"
 #include "launch/log_event.h"
-#include "launch/log_parser.h"
+#include "launch/server_log_parser.h"
 
 #include <QObject>
 #include <QProcess>
+#include <QTimer>
 
-// One running llama-server: started hidden (02 D6) with the exact Python command line
-// (CommandLine::join through setNativeArguments), its merged output parsed as it arrives, and
-// killed on stop: a console llama-server ignores the WM_CLOSE that terminate() posts.
+#include <memory>
+
+// One running server: started hidden (02 D6) with the exact Python command line
+// (CommandLine::join through setNativeArguments), its merged output parsed as it arrives. A
+// llama-server is killed on stop: a console llama-server ignores the WM_CLOSE that terminate()
+// posts. An MLX engine (docs/08 section 4) gets SIGTERM so uvicorn unloads the model cleanly,
+// and is killed if it is still running 5 s later.
 class ServerProcess : public QObject {
     Q_OBJECT
 
 public:
+    enum class Engine { Llama, Mlx };
+
     explicit ServerProcess(QObject *parent = nullptr);
     ~ServerProcess() override;
 
-    void start(const AssembledLaunch &launch);
-    void kill();
+    void start(const AssembledLaunch &launch, Engine engine = Engine::Llama);
+    void stop();
     bool isRunning() const { return m_process.state() != QProcess::NotRunning; }
-    const LogSummary &summary() const { return m_parser.summary(); }
+    Engine engine() const { return m_engine; }
+    const LogSummary &summary() const { return m_parser->summary(); }
     // CrashExit on a Unix signal death; ServerExit uses it to explain a macOS crash (section 8.4).
     QProcess::ExitStatus exitStatus() const { return m_process.exitStatus(); }
 
@@ -38,5 +46,7 @@ private:
     void onError(QProcess::ProcessError error);
 
     QProcess m_process;
-    LogParser m_parser;
+    std::unique_ptr<ServerLogParser> m_parser;
+    Engine m_engine = Engine::Llama;
+    QTimer m_killTimer;
 };

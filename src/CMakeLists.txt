@@ -13,6 +13,10 @@ if(APPLE)
     # MACOSX_BUNDLE_ICON_FILE only names the icon; copy the .icns into Contents/Resources.
     set_source_files_properties(${CMAKE_SOURCE_DIR}/assets/app-icon.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     target_sources(giga-strata PRIVATE ${CMAKE_SOURCE_DIR}/assets/app-icon.icns)
+    # The MLX engine's launcher (docs/08 section 4); build-mlx-runtime.sh supplies the runtime.
+    set_source_files_properties(${CMAKE_SOURCE_DIR}/packaging/mlx/giga_mlx_serve.py
+                                PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    target_sources(giga-strata PRIVATE ${CMAKE_SOURCE_DIR}/packaging/mlx/giga_mlx_serve.py)
     set_target_properties(giga-strata PROPERTIES
         OUTPUT_NAME "Giga Strata"                        # -> build/<cfg>/bin/Giga Strata.app
         MACOSX_BUNDLE_BUNDLE_NAME "Giga Strata"

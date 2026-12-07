@@ -31,7 +31,16 @@ qt_add_qml_module(giga_app
         model_library.h model_library.cpp
         server_process.h server_process.cpp
         launch_preparer.h launch_preparer.cpp
+        launch_log.h launch_log.cpp
+        run_starter.h run_starter.cpp
         launch_controller.h launch_controller.cpp
+        model_files.h model_files.cpp
+        # MLX engine (docs/08): runtime, folder scan, launch mapping, /health readiness
+        mlx_runtime.h mlx_runtime.cpp
+        mlx_model_scanner.h mlx_model_scanner.cpp
+        mlx_preparer.h mlx_preparer.cpp
+        mlx_health_poller.h mlx_health_poller.cpp
+        mlx_fit_job.h mlx_fit_job.cpp
 )
 # The app icon, served as :/giga-strata/app-icon.svg for the window and tray.
 qt_add_resources(giga_app "app_icon"

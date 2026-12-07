@@ -161,6 +161,7 @@ QtObject {
     readonly property int tableHeaderHeight: 29
     readonly property int columnNameMinWidth: 200
     readonly property int columnTypeWidth: 120
+    readonly property int columnEngineWidth: 72
     readonly property int columnQuantWidth: 96
     readonly property int columnSizeWidth: 96
     readonly property int columnExpertsWidth: 80

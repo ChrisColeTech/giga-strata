@@ -61,6 +61,7 @@ qt_add_qml_module(giga_ui
         qml/panels/ParametersMain.qml
         qml/panels/ParametersExperts.qml
         qml/panels/ParametersAdvanced.qml
+        qml/panels/ParametersMlx.qml
         qml/panels/ParameterForm.qml
         qml/panels/MemorySplit.qml
         qml/panels/ModelPicker.qml

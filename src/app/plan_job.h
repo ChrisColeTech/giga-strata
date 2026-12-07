@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 
+class MlxRuntime;
 class ServerBuild;
 class ShardCache;
 
@@ -23,6 +24,7 @@ struct PlanningContext {
     QString modelsDirectory;
     QString usageDirectory;
     QString hotDirectory;
+    MlxRuntime *mlx = nullptr;  // macOS: the MLX engine for model folders (docs/08); none elsewhere
 };
 
 // Everything one plan needs, copied so it can run on a worker thread (R27).

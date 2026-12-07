@@ -33,6 +33,10 @@ QVariant ModelTableModel::data(const QModelIndex &index, int role) const {
         return entry.hasProjector;
     case HasUsageRole:
         return entry.hasUsage;
+    case EngineRole:
+        return entry.engine;
+    case UnsupportedReasonRole:
+        return entry.unsupportedReason;
     default:
         return {};
     }
@@ -42,7 +46,8 @@ QHash<int, QByteArray> ModelTableModel::roleNames() const {
     return {{NameRole, "name"},          {PathRole, "path"},         {TypeRole, "type"},
             {QuantRole, "quant"},        {SizeBytesRole, "sizeBytes"}, {ExpertsRole, "experts"},
             {FilesRole, "files"},        {ModifiedRole, "modified"}, {HasDraftRole, "hasDraft"},
-            {HasProjectorRole, "hasProjector"}, {HasUsageRole, "hasUsage"}};
+            {HasProjectorRole, "hasProjector"}, {HasUsageRole, "hasUsage"}, {EngineRole, "engine"},
+            {UnsupportedReasonRole, "unsupportedReason"}};
 }
 
 void ModelTableModel::setEntries(const QVector<ModelEntry> &entries) {

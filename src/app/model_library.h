@@ -13,6 +13,7 @@
 #include <QVector>
 #include <QtQml/qqmlregistration.h>
 
+class MlxRuntime;
 class ModelConfigStore;
 class QJSEngine;
 class QQmlEngine;
@@ -35,8 +36,9 @@ class ModelLibrary : public QObject {
     Q_PROPERTY(QStringList activeFilters READ activeFilters NOTIFY activeFiltersChanged)
 
 public:
+    // `mlx` (optional, not owned) lists MLX folders on macOS (docs/08 section 3).
     ModelLibrary(SettingsStore &settings, ModelConfigStore &configs, QString usageDirectory, ShellActions shell,
-                 QObject *parent = nullptr);
+                 MlxRuntime *mlx = nullptr, QObject *parent = nullptr);
     ~ModelLibrary() override;
 
     static void provide(ModelLibrary *instance);
@@ -82,6 +84,7 @@ private:
     ModelConfigStore &m_configs;
     QString m_usageDirectory;
     ShellActions m_shell;
+    MlxRuntime *m_mlx;
     ModelTableModel m_table;
     ModelTableProxy m_proxy;
     QFutureWatcher<QVector<ModelEntry>> m_watcher;

@@ -1,6 +1,7 @@
 #include "plan_job.h"
 
 #include "gpu_headroom.h"
+#include "mlx_fit_job.h"
 #include "plan_tiers.h"
 #include "server_build.h"
 
@@ -13,6 +14,8 @@
 #include "launch/run_settings_parser.h"
 #include "moe/local_usage_source.h"
 #include "moe/usage_io.h"
+
+#include <QFileInfo>
 
 #include <algorithm>
 
@@ -84,6 +87,11 @@ PlanJobInput PlanJob::input(const PlanningContext &context, const QVariantMap &v
 }
 
 PlanJobResult PlanJob::run(const PlanJobInput &input) {
+#ifdef Q_OS_MACOS
+    if (QFileInfo(input.values.value(QStringLiteral("model")).toString()).isDir()) {
+        return MlxFitJob::run(input);  // an MLX model folder: a fit check, not a plan (docs/08 section 5)
+    }
+#endif
     PlanJobResult result;
     const auto settings = RunSettingsParser::parse(input.values);
     if (!settings.ok()) {

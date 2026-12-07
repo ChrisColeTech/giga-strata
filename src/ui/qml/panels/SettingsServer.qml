@@ -4,13 +4,17 @@ import GigaStrata.App
 
 // Settings > Server (04 sections 3, 6 and 7.3), as a property grid: off runs the bundled
 // llama-server; on picks another llama-server file. Turning it off clears the override. GPU
-// headroom is the VRAM every model leaves free per GPU.
+// headroom is the VRAM every model leaves free per GPU. On macOS, MLX models (docs/08 section 7)
+// run on the bundled MLX runtime, or on another Python that has mlx-vlm installed.
 Workspace {
     id: root
 
     property bool isOverrideChosen: false
     readonly property string overridePath: SettingsStore.serverOverride
     readonly property bool isOverrideOn: isOverrideChosen || overridePath !== ""
+    property bool isMlxPythonChosen: false
+    readonly property string mlxPython: SettingsStore.mlxPython
+    readonly property bool isMlxPythonOn: isMlxPythonChosen || mlxPython !== ""
 
     PropertySection {
         title: qsTr("llama-server")
@@ -57,6 +61,53 @@ Workspace {
                 Layout.fillWidth: true
                 onCommitted: value => SettingsStore.serverOverride = value.trim()
                 onPicked: fileUrl => SettingsStore.serverOverride = SettingsStore.nativePath(fileUrl)
+            }
+        }
+    }
+
+    PropertySection {
+        title: qsTr("MLX engine")
+        visible: Qt.platform.os === "osx"
+        Layout.topMargin: Theme.space2
+
+        PropertyRow {
+            label: qsTr("Use a different MLX Python")
+            labelWidth: Theme.propertyLabelWideWidth
+            toolTipText: qsTr("Off runs MLX models on the runtime bundled with the app. On lets you pick a "
+                              + "python3 whose environment has mlx-vlm installed.")
+            status: root.isMlxPythonOn ? "" : qsTr("bundled")
+
+            Toggle {
+                accessibleName: qsTr("Use a different MLX Python")
+                isOn: root.isMlxPythonOn
+                onSwitched: isOn => {
+                    root.isMlxPythonChosen = isOn
+                    if (!isOn) {
+                        SettingsStore.mlxPython = ""
+                    } else {
+                        Qt.callLater(mlxField.openPicker)
+                    }
+                }
+            }
+        }
+
+        PropertyRow {
+            label: qsTr("MLX Python")
+            labelWidth: Theme.propertyLabelWideWidth
+            visible: root.isMlxPythonOn
+            isControlWide: true
+
+            PathField {
+                id: mlxField
+                placeholderText: qsTr("…/bin/python3")
+                dialogTitle: qsTr("Locate a Python with mlx-vlm")
+                nameFilters: [qsTr("All files (*)")]
+                fieldHeight: Theme.propertyControlHeight
+                text: root.mlxPython
+                startFolder: SettingsStore.folderUrl(root.mlxPython)
+                Layout.fillWidth: true
+                onCommitted: value => SettingsStore.mlxPython = value.trim()
+                onPicked: fileUrl => SettingsStore.mlxPython = SettingsStore.nativePath(fileUrl)
             }
         }
     }
