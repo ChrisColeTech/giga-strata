@@ -82,9 +82,11 @@ private slots:
     void init() {
 #ifndef Q_OS_MACOS
         QSKIP("MLX models are served on macOS only");
-#endif
+#else
+        // In #else: MSVC treats code after QSKIP's return as unreachable (C4702, an error here).
         qunsetenv("GIGA_STRATA_FAKE_MLX_MODE");
         qunsetenv("GIGA_STRATA_FAKE_ARGS");
+#endif
     }
 
     void servesWithLoadProgressSpeedAndStops() {
