@@ -45,13 +45,13 @@
   "-ub",
   "512",
   "-ot",
-  "blk\\.(28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU"
+  "blk\\.(30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU"
  ],
  "report": [
   "Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk",
-  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-47, base 4.9 GiB + experts of 20 layer(s) 20.6 GiB / 25.8 GiB usable (compute buffer ~0.9 GiB reserved)",
-  "Experts: 44% in VRAM, 28 layer(s) / 53.4 GiB in RAM",
-  "RAM: 53.4 GiB needed, free RAM unknown"
+  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-47, base 6.8 GiB + experts of 18 layer(s) 18.4 GiB / 25.8 GiB usable (compute buffer ~0.9 GiB reserved)",
+  "Experts: 39% in VRAM, 30 layer(s) / 55.6 GiB in RAM",
+  "RAM: 55.6 GiB needed, free RAM unknown"
  ],
  "warnings": [],
  "use_mmap": false,
@@ -72,7 +72,7 @@
   "-ub",
   "512",
   "-ot",
-  "blk\\.(28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU",
+  "blk\\.(30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU",
   "--host",
   "0.0.0.0",
   "--port",
@@ -115,12 +115,12 @@
   "[VISION] Image input with N:\\strata\\model\\models\\mmproj-Swift-Qwen3.8-Flash-Next-BF16.gguf\n",
   "[PLANNER] Reading model layout and measuring free VRAM / RAM...\n",
   "[PLANNER] Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk\n",
-  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-47, base 4.9 GiB + experts of 20 layer(s) 20.6 GiB / 25.8 GiB usable (compute buffer ~0.9 GiB reserved)\n",
-  "[PLANNER] Experts: 44% in VRAM, 28 layer(s) / 53.4 GiB in RAM\n",
-  "[PLANNER] RAM: 53.4 GiB needed, free RAM unknown\n",
+  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-47, base 6.8 GiB + experts of 18 layer(s) 18.4 GiB / 25.8 GiB usable (compute buffer ~0.9 GiB reserved)\n",
+  "[PLANNER] Experts: 39% in VRAM, 30 layer(s) / 55.6 GiB in RAM\n",
+  "[PLANNER] RAM: 55.6 GiB needed, free RAM unknown\n",
   "[LAUNCHER] qwen4exp tuning: -t 8 -bs --lazy-mode off GGML_CUDA_GRAPH_CHUNK_SIZE=0\n",
   "[LAUNCHER] CUDA_VISIBLE_DEVICES=1\n",
-  "[LAUNCHER] Executing command: C:\\llama.cpp\\build\\bin\\Release\\llama-server.exe -m N:\\strata\\model\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf -ngl 999 -c 32768 -b 2048 -ub 512 -ot blk\\.(28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU --host 0.0.0.0 --port 8080 --fit off -lm none -t 8 -bs --lazy-mode off -md synth_models\\qwen-mtp-b.gguf -devd CUDA0 -ngld 999 --spec-type draft-mtp --spec-draft-n-max 3 --mmproj N:\\strata\\model\\models\\mmproj-Swift-Qwen3.8-Flash-Next-BF16.gguf --mmproj-device CUDA0 -a custom-name --jinja\n\n",
+  "[LAUNCHER] Executing command: C:\\llama.cpp\\build\\bin\\Release\\llama-server.exe -m N:\\strata\\model\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf -ngl 999 -c 32768 -b 2048 -ub 512 -ot blk\\.(30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU --host 0.0.0.0 --port 8080 --fit off -lm none -t 8 -bs --lazy-mode off -md synth_models\\qwen-mtp-b.gguf -devd CUDA0 -ngld 999 --spec-type draft-mtp --spec-draft-n-max 3 --mmproj N:\\strata\\model\\models\\mmproj-Swift-Qwen3.8-Flash-Next-BF16.gguf --mmproj-device CUDA0 -a custom-name --jinja\n\n",
   "\n[LAUNCHER] Server exited with code 0\n"
  ],
  "error": null,

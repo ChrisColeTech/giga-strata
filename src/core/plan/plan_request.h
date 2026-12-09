@@ -31,5 +31,11 @@ struct PlanRequest {
     bool allowSsd = true;
     std::optional<int> microBatch;    // nullopt = "auto"
     qint64 reserveLastBytes = 0;      // draft + vision projector reserve on the last GPU
+    // The same reserve if "auto" settles on the small micro-batch: the draft runs with the model's
+    // micro-batch, so it needs less there. nullopt = the reserve does not depend on it.
+    std::optional<qint64> smallBatchReserveBytes;
+    // Recurrent state sets llama-server keeps: one per slot (4 by default), and with a draft one
+    // more per drafted token to roll back to.
+    int recurrentSets = 4;
     std::optional<PerExpertRequest> perExpert;  // nullopt places whole layers only
 };

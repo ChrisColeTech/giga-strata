@@ -101,6 +101,25 @@ QVector<qint64> kvBytesPerToken(const ArchMetadata &meta, int layerCount) {
     return kv;
 }
 
+// qwen4exp's attention layers also cache f16 indexer keys (raw and pooled when the layers are
+// compressed), and its linear layers keep an f32 convolution + recurrent state.
+void readQwen4Caches(const ArchMetadata &meta, ModelLayout &layout) {
+    if (layout.arch != QLatin1String("qwen4exp")) {
+        return;
+    }
+    const QVariantList ratios = meta.get(QStringLiteral("attention.compress_ratios"), 0).toList();
+    const bool isPooled = std::any_of(ratios.cbegin(), ratios.cend(),
+                                      [](const QVariant &ratio) { return ratio.toLongLong() > 0; });
+    layout.indexerCacheBytesPerToken =
+        meta.integerOrZero(QStringLiteral("attention.indexer.key_length")) * (isPooled ? 2 : 1) * 2;
+    const qint64 inner = meta.integerOrZero(QStringLiteral("ssm.inner_size"));
+    const qint64 state = meta.integerOrZero(QStringLiteral("ssm.state_size"));
+    const qint64 group = meta.integerOrZero(QStringLiteral("ssm.group_count"));
+    const qint64 kernel = meta.integerOrZero(QStringLiteral("ssm.conv_kernel"));
+    const qint64 convolution = std::max<qint64>(kernel - 1, 0) * (inner + 2 * group * state);
+    layout.recurrentStateBytes = (convolution + state * inner) * 4;
+}
+
 } // namespace
 
 ModelLayout LayoutReader::fromShards(const QVariantMap &metadata, const QMap<QString, qint64> &tensorSizes) {
@@ -143,6 +162,7 @@ ModelLayout LayoutReader::fromShards(const QVariantMap &metadata, const QMap<QSt
     layout.vocabSize = tokenCount != 0 ? tokenCount : meta.get(QStringLiteral("vocab_size"), 0).toLongLong();
     layout.stopTokenOverrides = stopTokenOverrides(metadata);
     layout.hasIndexer = meta.get(QStringLiteral("attention.indexer.head_count")).isValid();
+    readQwen4Caches(meta, layout);
     return layout;
 }
 

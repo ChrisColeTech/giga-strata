@@ -50,18 +50,18 @@
   "-ts",
   "48,1",
   "-ot",
-  "blk\\.(33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU"
+  "blk\\.(35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU"
  ],
  "report": [
   "Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk",
   "Micro-batch: auto -> 2048",
-  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-47, base 8.2 GiB + experts of 15 layer(s) 15.6 GiB / 24.1 GiB usable (compute buffer ~4.1 GiB reserved)",
+  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-47, base 9.8 GiB + experts of 13 layer(s) 13.6 GiB / 24.1 GiB usable (compute buffer ~4.1 GiB reserved)",
   "CUDA1 NVIDIA GeForce RTX 5090: layers 48-47, base 0.5 GiB + experts of 0 layer(s) 0.0 GiB / 0.0 GiB usable (compute buffer ~4.1 GiB reserved)",
-  "Experts: 33% in VRAM, 33 layer(s) / 58.4 GiB in RAM"
+  "Experts: 29% in VRAM, 35 layer(s) / 60.4 GiB in RAM"
  ],
  "warnings": [
   "CUDA1 (NVIDIA GeForce RTX 5090): attention/KV alone need 0.5 GiB but only 0.0 GiB is free. Lower the context size, micro-batch or margin.",
-  "RAM tier (58.4 GiB) does not fit in free RAM (24.0 GiB): streaming the rest from the SSD (mmap). Expect it to be slower, and first replies slowest."
+  "RAM tier (60.4 GiB) does not fit in free RAM (24.0 GiB): streaming the rest from the SSD (mmap). Expect it to be slower, and first replies slowest."
  ],
  "use_mmap": true,
  "ubatch": 2048,
@@ -83,7 +83,7 @@
   "-ts",
   "48,1",
   "-ot",
-  "blk\\.(33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU",
+  "blk\\.(35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU",
   "--host",
   "0.0.0.0",
   "--port",
@@ -120,16 +120,16 @@
   "[PLANNER] Reading model layout and measuring free VRAM / RAM...\n",
   "[PLANNER] Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk\n",
   "[PLANNER] Micro-batch: auto -> 2048\n",
-  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-47, base 8.2 GiB + experts of 15 layer(s) 15.6 GiB / 24.1 GiB usable (compute buffer ~4.1 GiB reserved)\n",
+  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-47, base 9.8 GiB + experts of 13 layer(s) 13.6 GiB / 24.1 GiB usable (compute buffer ~4.1 GiB reserved)\n",
   "[PLANNER] CUDA1 NVIDIA GeForce RTX 5090: layers 48-47, base 0.5 GiB + experts of 0 layer(s) 0.0 GiB / 0.0 GiB usable (compute buffer ~4.1 GiB reserved)\n",
-  "[PLANNER] Experts: 33% in VRAM, 33 layer(s) / 58.4 GiB in RAM\n",
+  "[PLANNER] Experts: 29% in VRAM, 35 layer(s) / 60.4 GiB in RAM\n",
   "[PLANNER] WARNING: CUDA1 (NVIDIA GeForce RTX 5090): attention/KV alone need 0.5 GiB but only 0.0 GiB is free. Lower the context size, micro-batch or margin.\n",
-  "[PLANNER] WARNING: RAM tier (58.4 GiB) does not fit in free RAM (24.0 GiB): streaming the rest from the SSD (mmap). Expect it to be slower, and first replies slowest.\n",
+  "[PLANNER] WARNING: RAM tier (60.4 GiB) does not fit in free RAM (24.0 GiB): streaming the rest from the SSD (mmap). Expect it to be slower, and first replies slowest.\n",
   "[MOE] WARNING: this llama-server build predates expert usage recording; nothing may be written\n",
   "[MOE] Recording expert usage to moe_usage\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S.usage.json (every 64 tokens)\n",
   "[LAUNCHER] qwen4exp tuning: -t 8 -bs --lazy-mode off GGML_CUDA_GRAPH_CHUNK_SIZE=0\n",
   "[LAUNCHER] CUDA_VISIBLE_DEVICES=0,1\n",
-  "[LAUNCHER] Executing command: C:\\llama.cpp\\build\\bin\\Release\\llama-server.exe -m N:\\strata\\model\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf -ngl 999 -c 200000 -b 2048 -ub 2048 -ts 48,1 -ot blk\\.(33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU --host 0.0.0.0 --port 8080 --fit off -lm mmap -t 8 -bs --lazy-mode off --mmproj N:\\PolyStrata-data\\models\\glm-3.0BIT\\mmproj-model-bf16.gguf --mmproj-device CUDA1 --alias team-model --temp 0.6\n\n",
+  "[LAUNCHER] Executing command: C:\\llama.cpp\\build\\bin\\Release\\llama-server.exe -m N:\\strata\\model\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf -ngl 999 -c 200000 -b 2048 -ub 2048 -ts 48,1 -ot blk\\.(35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU --host 0.0.0.0 --port 8080 --fit off -lm mmap -t 8 -bs --lazy-mode off --mmproj N:\\PolyStrata-data\\models\\glm-3.0BIT\\mmproj-model-bf16.gguf --mmproj-device CUDA1 --alias team-model --temp 0.6\n\n",
   "\n[LAUNCHER] Server exited with code 0\n"
  ],
  "error": null,

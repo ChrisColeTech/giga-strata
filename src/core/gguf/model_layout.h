@@ -23,4 +23,7 @@ struct ModelLayout {
     qint64 vocabSize = 0;             // [n_vocab]
     QStringList stopTokenOverrides;   // [eog_overrides] --override-kv values for wrong stop tokens
     bool hasIndexer = false;          // [has_indexer] sparse-attention indexer present
+    // qwen4exp only (0 elsewhere), beside the K+V cache:
+    qint64 indexerCacheBytesPerToken = 0;  // indexer keys, per attention layer
+    qint64 recurrentStateBytes = 0;        // one state set, per recurrent layer
 };

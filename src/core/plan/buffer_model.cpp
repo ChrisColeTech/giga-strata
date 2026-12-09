@@ -49,3 +49,11 @@ qint64 BufferModel::draftReserveBytes(const ModelLayout &layout, qint64 draftFil
     return draftFileBytes + std::max(logits, indexerScoreBytes(layout, microBatch, contextSize)) +
            contextSize * DRAFT_KV_BYTES_PER_TOKEN + DRAFT_FIXED_BYTES;
 }
+
+qint64 BufferModel::layerCacheBytes(const ModelLayout &layout, int layer, qint64 contextSize, int recurrentSets) {
+    const qint64 attention = layout.kvBytesPerToken.value(layer);
+    if (attention == 0) {
+        return layout.recurrentStateBytes * recurrentSets;
+    }
+    return (attention + layout.indexerCacheBytesPerToken) * contextSize;
+}

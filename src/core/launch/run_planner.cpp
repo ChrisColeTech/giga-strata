@@ -11,7 +11,11 @@
 
 namespace {
 
+// --spec-draft-n-max, as CommandBuilder passes it.
+constexpr int DRAFT_TOKENS = 3;
+// The two sizes "-ub auto" chooses between.
 constexpr int DRAFT_SIZING_MICRO_BATCH = 2048;
+constexpr int DRAFT_SIZING_SMALL_MICRO_BATCH = 512;
 
 // One Run in progress: the log so far and the model layout, read once (02 D4).
 class RunState {
@@ -97,9 +101,9 @@ public:
         return true;
     }
 
-    // The draft and the projector run on the last GPU; with -ub auto the planner may pick 2048,
-    // so the draft is sized for that.
-    bool reserveBytes(qint64 &reserve) {
+    // The draft and the projector run on the last GPU. autoBatch is the micro-batch the draft is
+    // sized for when the setting is "auto".
+    bool reserveBytes(qint64 &reserve, int autoBatch) {
         reserve = 0;
         const ModelSource &models = *m_environment.models;
         if (m_run.draftPath) {
@@ -111,7 +115,7 @@ public:
                 return false;
             }
             const int micro = m_settings.microBatch.value_or(-1);
-            reserve = BufferModel::draftReserveBytes(*m_run.layout, *size, micro >= 0 ? micro : DRAFT_SIZING_MICRO_BATCH,
+            reserve = BufferModel::draftReserveBytes(*m_run.layout, *size, micro >= 0 ? micro : autoBatch,
                                                      m_settings.contextSize);
         }
         if (m_run.mmprojPath) {
@@ -128,7 +132,9 @@ public:
     bool makePlan(const std::atomic<bool> *cancel) {
         log(QStringLiteral("[PLANNER] Reading model layout and measuring free VRAM / RAM...\n"));
         qint64 reserve = 0;
-        if (!reserveBytes(reserve)) {
+        qint64 smallReserve = 0;
+        if (!reserveBytes(reserve, DRAFT_SIZING_MICRO_BATCH) ||
+            !reserveBytes(smallReserve, DRAFT_SIZING_SMALL_MICRO_BATCH)) {
             return false;
         }
         const auto perExpert = ExpertUsageArgs::decide(m_settings, m_environment, reserve);
@@ -150,7 +156,10 @@ public:
         request.allowSsd = m_settings.useMmap;
         request.microBatch = m_settings.microBatch;
         request.reserveLastBytes = reserve;
-        m_run.reserveLastBytes = reserve;
+        request.smallBatchReserveBytes = smallReserve;
+        if (m_run.draftPath) {
+            request.recurrentSets *= 1 + DRAFT_TOKENS;
+        }
         request.perExpert = perExpert.value().request;
         const auto plan = PlacementPlanner::plan(request, m_environment.hardware, cancel);
         if (!plan.ok()) {
@@ -163,6 +172,7 @@ public:
             log(QStringLiteral("[PLANNER] WARNING: %1\n").arg(line));
         }
         m_run.plan = plan.value();
+        m_run.reserveLastBytes = plan.value().reserveLastBytes;
         return true;
     }
 

@@ -50,8 +50,8 @@
  "report": [
   "Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk",
   "Micro-batch: auto -> 512 (frees VRAM for experts; prompts read a bit slower)",
-  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-24, base 2.3 GiB + experts of 25 layer(s) 23.1 GiB / 29.5 GiB usable (compute buffer ~0.4 GiB reserved)",
-  "CUDA1 NVIDIA GeForce RTX 5090: layers 25-47, base 2.6 GiB + experts of 23 layer(s) 23.8 GiB / 27.7 GiB usable (compute buffer ~0.9 GiB reserved)",
+  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-24, base 2.6 GiB + experts of 25 layer(s) 23.1 GiB / 29.5 GiB usable (compute buffer ~0.4 GiB reserved)",
+  "CUDA1 NVIDIA GeForce RTX 5090: layers 25-47, base 2.9 GiB + experts of 23 layer(s) 23.8 GiB / 27.7 GiB usable (compute buffer ~0.9 GiB reserved)",
   "Experts: 100% in VRAM, 0 layer(s) / 27.1 GiB in RAM",
   "RAM: 27.1 GiB needed, 180.0 GiB free -> loaded into RAM up front (no SSD streaming)"
  ],
@@ -105,8 +105,8 @@
   "[PLANNER] Reading model layout and measuring free VRAM / RAM...\n",
   "[PLANNER] Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk\n",
   "[PLANNER] Micro-batch: auto -> 512 (frees VRAM for experts; prompts read a bit slower)\n",
-  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-24, base 2.3 GiB + experts of 25 layer(s) 23.1 GiB / 29.5 GiB usable (compute buffer ~0.4 GiB reserved)\n",
-  "[PLANNER] CUDA1 NVIDIA GeForce RTX 5090: layers 25-47, base 2.6 GiB + experts of 23 layer(s) 23.8 GiB / 27.7 GiB usable (compute buffer ~0.9 GiB reserved)\n",
+  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-24, base 2.6 GiB + experts of 25 layer(s) 23.1 GiB / 29.5 GiB usable (compute buffer ~0.4 GiB reserved)\n",
+  "[PLANNER] CUDA1 NVIDIA GeForce RTX 5090: layers 25-47, base 2.9 GiB + experts of 23 layer(s) 23.8 GiB / 27.7 GiB usable (compute buffer ~0.9 GiB reserved)\n",
   "[PLANNER] Experts: 100% in VRAM, 0 layer(s) / 27.1 GiB in RAM\n",
   "[PLANNER] RAM: 27.1 GiB needed, 180.0 GiB free -> loaded into RAM up front (no SSD streaming)\n",
   "[LAUNCHER] qwen4exp tuning: -t 8 -bs --lazy-mode off GGML_CUDA_GRAPH_CHUNK_SIZE=0\n",

@@ -49,14 +49,14 @@
   "-ts",
   "48,1",
   "-ot",
-  "blk\\.(30|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU"
+  "blk\\.(33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU"
  ],
  "report": [
   "Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk",
-  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-47, base 8.2 GiB + experts of 17 layer(s) 17.3 GiB / 25.6 GiB usable (compute buffer ~4.1 GiB reserved)",
+  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-47, base 9.8 GiB + experts of 15 layer(s) 15.6 GiB / 25.6 GiB usable (compute buffer ~4.1 GiB reserved)",
   "CUDA1 NVIDIA GeForce RTX 5090: layers 48-47, base 0.5 GiB + experts of 0 layer(s) 0.0 GiB / 0.0 GiB usable (compute buffer ~4.1 GiB reserved)",
-  "Experts: 37% in VRAM, 31 layer(s) / 56.6 GiB in RAM",
-  "RAM: 56.6 GiB needed, free RAM unknown"
+  "Experts: 33% in VRAM, 33 layer(s) / 58.4 GiB in RAM",
+  "RAM: 58.4 GiB needed, free RAM unknown"
  ],
  "warnings": [
   "CUDA1 (NVIDIA GeForce RTX 5090): attention/KV alone need 0.5 GiB but only 0.0 GiB is free. Lower the context size, micro-batch or margin."
@@ -81,7 +81,7 @@
   "-ts",
   "48,1",
   "-ot",
-  "blk\\.(30|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU",
+  "blk\\.(33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU",
   "--host",
   "0.0.0.0",
   "--port",
@@ -104,15 +104,15 @@
   "[PLANNER] Reading model layout and measuring free VRAM / RAM...\n",
   "[MOE] This llama-server build has no --moe-hot; placing whole layers\n",
   "[PLANNER] Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk\n",
-  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-47, base 8.2 GiB + experts of 17 layer(s) 17.3 GiB / 25.6 GiB usable (compute buffer ~4.1 GiB reserved)\n",
+  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-47, base 9.8 GiB + experts of 15 layer(s) 15.6 GiB / 25.6 GiB usable (compute buffer ~4.1 GiB reserved)\n",
   "[PLANNER] CUDA1 NVIDIA GeForce RTX 5090: layers 48-47, base 0.5 GiB + experts of 0 layer(s) 0.0 GiB / 0.0 GiB usable (compute buffer ~4.1 GiB reserved)\n",
-  "[PLANNER] Experts: 37% in VRAM, 31 layer(s) / 56.6 GiB in RAM\n",
-  "[PLANNER] RAM: 56.6 GiB needed, free RAM unknown\n",
+  "[PLANNER] Experts: 33% in VRAM, 33 layer(s) / 58.4 GiB in RAM\n",
+  "[PLANNER] RAM: 58.4 GiB needed, free RAM unknown\n",
   "[PLANNER] WARNING: CUDA1 (NVIDIA GeForce RTX 5090): attention/KV alone need 0.5 GiB but only 0.0 GiB is free. Lower the context size, micro-batch or margin.\n",
   "[MOE] Recording expert usage to moe_usage\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S.usage.json (every 64 tokens)\n",
   "[LAUNCHER] qwen4exp tuning: -t 8 GGML_CUDA_GRAPH_CHUNK_SIZE=0\n",
   "[LAUNCHER] CUDA_VISIBLE_DEVICES=0,1\n",
-  "[LAUNCHER] Executing command: C:\\llama.cpp\\build\\bin\\Release\\llama-server.exe -m N:\\strata\\model\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf -ngl 999 -c 200000 -b 2048 -ub 2048 -ts 48,1 -ot blk\\.(30|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU --host 0.0.0.0 --port 8080 -t 8 -a custom-name --jinja\n\n",
+  "[LAUNCHER] Executing command: C:\\llama.cpp\\build\\bin\\Release\\llama-server.exe -m N:\\strata\\model\\IQ3_S\\Qwen3.8-Flash-Next-GSQ-RCO-abliterated-IQ3_S-00001-of-00002.gguf -ngl 999 -c 200000 -b 2048 -ub 2048 -ts 48,1 -ot blk\\.(33|34|35|36|37|38|39|40|41|42|43|44|45|46|47)\\.ffn_.*exps=CUDA0,ffn_.*exps=CPU --host 0.0.0.0 --port 8080 -t 8 -a custom-name --jinja\n\n",
   "\n[LAUNCHER] Server exited with code 0\n"
  ],
  "error": null,

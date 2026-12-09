@@ -49,8 +49,8 @@
  ],
  "report": [
   "Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk",
-  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-25, base 2.1 GiB + experts of 26 layer(s) 24.2 GiB / 30.1 GiB usable (compute buffer ~0.3 GiB reserved)",
-  "CUDA1 NVIDIA GeForce RTX 5090: layers 26-47, base 2.2 GiB + experts of 21 layer(s) 21.7 GiB / 24.9 GiB usable (compute buffer ~0.9 GiB reserved)",
+  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-25, base 3.1 GiB + experts of 26 layer(s) 24.2 GiB / 30.1 GiB usable (compute buffer ~0.3 GiB reserved)",
+  "CUDA1 NVIDIA GeForce RTX 5090: layers 26-47, base 3.0 GiB + experts of 21 layer(s) 21.7 GiB / 24.9 GiB usable (compute buffer ~0.9 GiB reserved)",
   "Experts: 98% in VRAM, 1 layer(s) / 28.1 GiB in RAM"
  ],
  "warnings": [
@@ -121,8 +121,8 @@
   "[VISION] Image input with N:\\PolyStrata-data\\models\\glm-3.0BIT\\mmproj-model-bf16.gguf\n",
   "[PLANNER] Reading model layout and measuring free VRAM / RAM...\n",
   "[PLANNER] Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk\n",
-  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-25, base 2.1 GiB + experts of 26 layer(s) 24.2 GiB / 30.1 GiB usable (compute buffer ~0.3 GiB reserved)\n",
-  "[PLANNER] CUDA1 NVIDIA GeForce RTX 5090: layers 26-47, base 2.2 GiB + experts of 21 layer(s) 21.7 GiB / 24.9 GiB usable (compute buffer ~0.9 GiB reserved)\n",
+  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-25, base 3.1 GiB + experts of 26 layer(s) 24.2 GiB / 30.1 GiB usable (compute buffer ~0.3 GiB reserved)\n",
+  "[PLANNER] CUDA1 NVIDIA GeForce RTX 5090: layers 26-47, base 3.0 GiB + experts of 21 layer(s) 21.7 GiB / 24.9 GiB usable (compute buffer ~0.9 GiB reserved)\n",
   "[PLANNER] Experts: 98% in VRAM, 1 layer(s) / 28.1 GiB in RAM\n",
   "[PLANNER] WARNING: RAM tier (28.1 GiB) does not fit in free RAM (24.0 GiB) and SSD streaming is off: loading will likely fail or swap heavily.\n",
   "[MOE] WARNING: this llama-server build predates expert usage recording; nothing may be written\n",

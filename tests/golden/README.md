@@ -313,6 +313,13 @@ t-env-cuda-preset t-gpu-spaces t-mtp-qwen-strata t-mtp-qwen-synth t-pe-200k-qwen
 t-pe-corrupt t-pe-nomoehot-qwen t-pe-prune-case t-pe-reuse-fits-qwen t-pe-reuse-nofit-qwen t-pe-wrongarch-qwen
 t-proc-lines t-rec-ok t-rec-wrongarch-qwen t-ubatch- t-ubatch-empty t-vendor-cuda12 t-vision-auto-qwen.
 
+`pw-038` and `t-pe-200k-qwen` were re-recorded again on 2026-12-09: with `-ub auto` the MTP draft reserve now
+follows the micro-batch the planner picks (it was always sized for 2048), so more fits on the last GPU. The
+Python reference does not have this change.
+
+The same day 53 `qwen4exp` scenarios were re-recorded: the planner now counts the indexer key cache and the
+recurrent state, which it had left out (Qwen4-35B-A3B Q8_0 at 1M context with MTP OOMed on the first GPU).
+
 ## 9. `--live`
 
 `--live` writes `{taken_at, nvidia_smi_csv, gpus: [{index, name, free_mib, total_mib}], free_ram_bytes}` to

@@ -52,7 +52,8 @@ qint64 gpuBytes(const PlanTiers::Input &input, int gpu, int start, int count) {
     qint64 used = BufferModel::computeBufferBytes(layout, input.plan->microBatch, isLast, input.contextSize);
     used += isLast ? layout.outputBytes + input.reserveLastBytes : 0;
     for (int layer = start; layer < start + count; ++layer) {
-        used += layout.denseBytes.value(layer) + layout.kvBytesPerToken.value(layer) * input.contextSize;
+        used += layout.denseBytes.value(layer) +
+                BufferModel::layerCacheBytes(layout, layer, input.contextSize, input.plan->recurrentSets);
         if (input.plan->hotExperts.contains(layer)) {
             used += ExpertPlacer::hotBytes(layout, layer, input.plan->hotExperts.value(layer).size());
         } else if (homeOf(layout, *input.plan, layer) == Home::Gpu) {

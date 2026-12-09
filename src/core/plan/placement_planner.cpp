@@ -3,6 +3,7 @@
 #include "common/constants.h"
 #include "common/python_format.h"
 #include "moe/hot_file.h"
+#include "plan/buffer_model.h"
 #include "plan/expert_placer.h"
 #include "plan/layer_placer.h"
 
@@ -147,24 +148,28 @@ Result<Plan> PlacementPlanner::plan(const PlanRequest &request, const HardwareSn
         return Result<Plan>::failure(gpus.error());
     }
     QVector<qint64> kvBytes;
-    for (const qint64 perToken : layout.kvBytesPerToken) {
-        kvBytes.append(perToken * request.contextSize);
+    for (int layer = 0; layer < layout.kvBytesPerToken.size(); ++layer) {
+        kvBytes.append(BufferModel::layerCacheBytes(layout, layer, request.contextSize, request.recurrentSets));
     }
-    const auto placeWith = [&](int microBatch) {
-        return LayerPlacer::place(layout, gpus.value(), kvBytes, request.marginMib, microBatch, request.reserveLastBytes, request.contextSize);
+    plan.recurrentSets = request.recurrentSets;
+    const auto placeWith = [&](int microBatch, qint64 reserveLastBytes) {
+        return LayerPlacer::place(layout, gpus.value(), kvBytes, request.marginMib, microBatch, reserveLastBytes, request.contextSize);
     };
     plan.microBatch = request.microBatch.value_or(LARGE_MICRO_BATCH);
-    auto placement = placeWith(plan.microBatch);
+    plan.reserveLastBytes = request.reserveLastBytes;
+    auto placement = placeWith(plan.microBatch, plan.reserveLastBytes);
     if (!placement.ok()) {
         return Result<Plan>::failure(placement.error());
     }
     if (!request.microBatch) {
         if (!placement.value().cpuExpertLayers.isEmpty()) {
-            auto small = placeWith(SMALL_MICRO_BATCH);
+            const qint64 smallReserve = request.smallBatchReserveBytes.value_or(request.reserveLastBytes);
+            auto small = placeWith(SMALL_MICRO_BATCH, smallReserve);
             if (small.ok() && totalExpertBytes - small.value().gpuExpertBytes <=
                                   double(totalExpertBytes - placement.value().gpuExpertBytes) * SMALL_BATCH_RAM_RATIO) {
                 placement = std::move(small);
                 plan.microBatch = SMALL_MICRO_BATCH;
+                plan.reserveLastBytes = smallReserve;
             }
         }
         plan.report.append(QStringLiteral("Micro-batch: auto -> %1").arg(plan.microBatch) +

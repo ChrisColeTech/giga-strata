@@ -57,9 +57,9 @@
  "report": [
   "Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk",
   "Micro-batch: auto -> 2048",
-  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-17, base 1.4 GiB + experts of 18 layer(s) 16.5 GiB / 28.1 GiB usable (compute buffer ~1.1 GiB reserved)",
-  "CUDA1 NVIDIA GeForce RTX 5090: layers 18-36, base 1.5 GiB + experts of 19 layer(s) 18.6 GiB / 29.3 GiB usable (compute buffer ~1.1 GiB reserved)",
-  "CUDA2 NVIDIA GeForce RTX 4090: layers 37-47, base 1.4 GiB + experts of 11 layer(s) 11.8 GiB / 15.9 GiB usable (compute buffer ~3.8 GiB reserved)",
+  "CUDA0 NVIDIA GeForce RTX 5090: layers 0-17, base 1.6 GiB + experts of 18 layer(s) 16.5 GiB / 28.1 GiB usable (compute buffer ~1.1 GiB reserved)",
+  "CUDA1 NVIDIA GeForce RTX 5090: layers 18-36, base 1.7 GiB + experts of 19 layer(s) 18.6 GiB / 29.3 GiB usable (compute buffer ~1.1 GiB reserved)",
+  "CUDA2 NVIDIA GeForce RTX 4090: layers 37-47, base 1.5 GiB + experts of 11 layer(s) 11.8 GiB / 15.9 GiB usable (compute buffer ~3.8 GiB reserved)",
   "Experts: 100% in VRAM, 0 layer(s) / 27.1 GiB in RAM"
  ],
  "warnings": [
@@ -113,9 +113,9 @@
   "[PLANNER] Reading model layout and measuring free VRAM / RAM...\n",
   "[PLANNER] Model: qwen4exp, 48 layers, 512 experts (10 active), 78.1 GiB on disk\n",
   "[PLANNER] Micro-batch: auto -> 2048\n",
-  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-17, base 1.4 GiB + experts of 18 layer(s) 16.5 GiB / 28.1 GiB usable (compute buffer ~1.1 GiB reserved)\n",
-  "[PLANNER] CUDA1 NVIDIA GeForce RTX 5090: layers 18-36, base 1.5 GiB + experts of 19 layer(s) 18.6 GiB / 29.3 GiB usable (compute buffer ~1.1 GiB reserved)\n",
-  "[PLANNER] CUDA2 NVIDIA GeForce RTX 4090: layers 37-47, base 1.4 GiB + experts of 11 layer(s) 11.8 GiB / 15.9 GiB usable (compute buffer ~3.8 GiB reserved)\n",
+  "[PLANNER] CUDA0 NVIDIA GeForce RTX 5090: layers 0-17, base 1.6 GiB + experts of 18 layer(s) 16.5 GiB / 28.1 GiB usable (compute buffer ~1.1 GiB reserved)\n",
+  "[PLANNER] CUDA1 NVIDIA GeForce RTX 5090: layers 18-36, base 1.7 GiB + experts of 19 layer(s) 18.6 GiB / 29.3 GiB usable (compute buffer ~1.1 GiB reserved)\n",
+  "[PLANNER] CUDA2 NVIDIA GeForce RTX 4090: layers 37-47, base 1.5 GiB + experts of 11 layer(s) 11.8 GiB / 15.9 GiB usable (compute buffer ~3.8 GiB reserved)\n",
   "[PLANNER] Experts: 100% in VRAM, 0 layer(s) / 27.1 GiB in RAM\n",
   "[PLANNER] WARNING: RAM tier (27.1 GiB) does not fit in free RAM (24.0 GiB) and SSD streaming is off: loading will likely fail or swap heavily.\n",
   "[LAUNCHER] qwen4exp tuning: -t 8 GGML_CUDA_GRAPH_CHUNK_SIZE=0\n",
