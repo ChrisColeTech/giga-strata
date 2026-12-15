@@ -4,6 +4,7 @@
   "--alias",
   "--backend-sampling",
   "--fit",
+  "--no-op-offload",
   "--override-tensor",
   "ngram-mod"
  ]

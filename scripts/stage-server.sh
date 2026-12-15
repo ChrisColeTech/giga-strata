@@ -21,6 +21,14 @@ else
     SERVER_DIR="$BUILD_DIR/bin/server"
 fi
 SERVER_LOG="$LOGS/server_$CONFIG.log"
+if [ -n "${GIGA_STRATA_RELEASE_SERVER:-}" ]; then
+    # Preserve the pinned build's provenance and bundled runtime libraries.
+    mkdir -p "$SERVER_DIR"
+    cp -a "$GIGA_STRATA_RELEASE_SERVER/." "$SERVER_DIR/" >"$SERVER_LOG" 2>&1
+    test -x "$SERVER_DIR/llama-server"
+    cat "$SERVER_DIR/BUILD_INFO.txt"
+    exit 0
+fi
 FORK="${GIGA_STRATA_FORK_DIR:-$ROOT/third_party/llama.cpp-upstream}"
 
 # The fork's CMake build drops llama-server in a few possible places; take the first that exists.

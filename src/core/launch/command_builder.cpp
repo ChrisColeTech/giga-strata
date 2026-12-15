@@ -70,6 +70,22 @@ LaunchCommand CommandBuilder::build(const LaunchRequest &request, const Plan &pl
         argv << QStringLiteral("--fit") << QStringLiteral("off"); // keep llama.cpp from overriding the plan
     }
     appendMemoryMode(request, plan, argv);
+    if (plan.arch == QLatin1String("deepseek41") && plan.useMmap) {
+        // The Engram table is accessed by row. A bulk read of all expert
+        // shards would also churn the page cache on an SSD-tier launch.
+        if (hasFlag(request, "--lazy-mode")) {
+            argv << QStringLiteral("--lazy-mode") << QStringLiteral("on");
+        }
+        // Respect CPU expert placement during prefill. On 2x 5090 with IQ3,
+        // staging host operations took CUDA0 scratch from 279 to 3521 MiB.
+        if (plan.devicePrefix == QLatin1String("CUDA") && !plan.cpuExpertLayers.isEmpty() &&
+            hasFlag(request, "--no-op-offload") && !request.extraArgs.contains(QStringLiteral("--op-offload")) &&
+            !request.extraArgs.contains(QStringLiteral("--no-op-offload"))) {
+            argv << QStringLiteral("--no-op-offload");
+        }
+        command.environment.append({QStringLiteral("STRATA_SKIP_BULK_PREFETCH"), QStringLiteral("1")});
+        command.logLines.append(QStringLiteral("[LAUNCHER] DeepSeek SSD tier: requesting on-demand weight reads"));
+    }
     if (request.useFlashAttention) {
         argv << QStringLiteral("-fa") << QStringLiteral("on");
     }

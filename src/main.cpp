@@ -246,5 +246,15 @@ int main(int argc, char *argv[]) {
         window->setGeometry(QStyle::alignedRect(Qt::LeftToRight, Qt::AlignCenter, restored, available));
     }
     window->showMaximized();
+    // Start through the same planner, server checks and lifecycle as Serve.
+    const QStringList args = application.arguments();
+    if (args.size() == 3 && args.at(1) == QLatin1String("--serve")) {
+        const QFileInfo model(args.at(2));
+        if (!model.isFile() || model.suffix().compare(QLatin1String("gguf"), Qt::CaseInsensitive) != 0) {
+            qCritical("Expected --serve <existing GGUF file>");
+            return 1;
+        }
+        launcher.serve(QDir::toNativeSeparators(model.absoluteFilePath()));
+    }
     return QApplication::exec();
 }

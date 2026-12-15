@@ -95,6 +95,11 @@ scripts/build.sh release         # macOS: a signed, self-contained Giga Strata.a
 
 `scripts/run-tests.sh release` runs the tests; on Linux `scripts/package-linux.sh` makes the AppImage and tarball.
 
+Release builds reuse the Windows, macOS and Linux binaries attached to the pinned server prerelease.
+For a new pin, `scripts/publish-server.bat` creates the prerelease with the Windows binary. The first
+Release run on `main` builds and attaches missing Metal and Linux CUDA binaries. Manual Release runs
+on other branches require those assets to exist. Ordinary branch CI builds the app without a server.
+
 Every platform ships the same server: a llama.cpp fork with the planner's extra flags (`--moe-hot`), pinned in
 `scripts/server-release.txt`. Without it, point **File > Settings > Server** at any `llama-server`. Toolchain,
 scripts and design: [docs](docs/).
