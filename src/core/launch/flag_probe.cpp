@@ -35,5 +35,5 @@ QStringList FlagProbe::knownFlags() {
     return {QStringLiteral("--fit"),          QStringLiteral("--load-mode"),   QStringLiteral("--override-tensor"),
             QStringLiteral("--lazy-mode"),    QStringLiteral("--backend-sampling"), QStringLiteral("draft-mtp"),
             QStringLiteral("ngram-mod"),      QStringLiteral("--moe-hot"),     QStringLiteral("--alias"),
-            QStringLiteral("--mmproj-device")};
+            QStringLiteral("--mmproj-device"), QStringLiteral("--no-op-offload")};
 }

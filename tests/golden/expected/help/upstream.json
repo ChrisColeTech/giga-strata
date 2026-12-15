@@ -8,6 +8,7 @@
   "--load-mode",
   "--mmproj-device",
   "--moe-hot",
+  "--no-op-offload",
   "--override-tensor",
   "draft-mtp",
   "ngram-mod"
