@@ -41,6 +41,7 @@ Result<AssembledLaunch> LaunchAssembler::assemble(const RunSettings &settings, c
     request.gpuCount = int(settings.gpuIds.size());
     request.alias = ModelNames::modelStem(settings.modelPath);
     request.draftPath = run.draftPath;
+    request.useEmbeddedDraft = run.useEmbeddedDraft;
     request.mmprojPath = run.mmprojPath;
     request.flags = flags;
     const LaunchCommand command = CommandBuilder::build(request, *run.plan);

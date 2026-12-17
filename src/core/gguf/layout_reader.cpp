@@ -103,8 +103,9 @@ QVector<qint64> kvBytesPerToken(const ArchMetadata &meta, int layerCount) {
 
 // qwen4exp's attention layers also cache f16 indexer keys (raw and pooled when the layers are
 // compressed), and its linear layers keep an f32 convolution + recurrent state.
-void readQwen4Caches(const ArchMetadata &meta, ModelLayout &layout) {
-    if (layout.arch != QLatin1String("qwen4exp")) {
+void readHybridCaches(const ArchMetadata &meta, ModelLayout &layout) {
+    const bool nemo = layout.arch == QLatin1String("nemochonk");
+    if (!nemo && layout.arch != QLatin1String("qwen4exp")) {
         return;
     }
     const QVariantList ratios = meta.get(QStringLiteral("attention.compress_ratios"), 0).toList();
@@ -116,6 +117,13 @@ void readQwen4Caches(const ArchMetadata &meta, ModelLayout &layout) {
     const qint64 state = meta.integerOrZero(QStringLiteral("ssm.state_size"));
     const qint64 group = meta.integerOrZero(QStringLiteral("ssm.group_count"));
     const qint64 kernel = meta.integerOrZero(QStringLiteral("ssm.conv_kernel"));
+    if (nemo) {
+        // GDP stores one query and three Householder key/value updates per convolution step.
+        const qint64 q = group * state;
+        const qint64 history = std::max<qint64>(kernel - 1, 0) * (q + 3 * (q + inner));
+        layout.recurrentStateBytes = (history + state * q) * 4;
+        return;
+    }
     const qint64 convolution = std::max<qint64>(kernel - 1, 0) * (inner + 2 * group * state);
     layout.recurrentStateBytes = (convolution + state * inner) * 4;
 }
@@ -142,6 +150,8 @@ ModelLayout LayoutReader::fromShards(const QVariantMap &metadata, const QMap<QSt
             const int layer = match.captured(1).toInt();
             if (layer < layout.layerCount) {
                 (expertPattern.match(it.key()).hasMatch() ? layout.expertBytes : layout.denseBytes)[layer] += it.value();
+            } else if (layout.arch == QLatin1String("nemochonk") && layer < blockCount) {
+                layout.embeddedDraftBytes += it.value();
             }
         } else if (it.key().startsWith(QLatin1String("output"))) {
             layout.outputBytes += it.value();
@@ -162,7 +172,7 @@ ModelLayout LayoutReader::fromShards(const QVariantMap &metadata, const QMap<QSt
     layout.vocabSize = tokenCount != 0 ? tokenCount : meta.get(QStringLiteral("vocab_size"), 0).toLongLong();
     layout.stopTokenOverrides = stopTokenOverrides(metadata);
     layout.hasIndexer = meta.get(QStringLiteral("attention.indexer.head_count")).isValid();
-    readQwen4Caches(meta, layout);
+    readHybridCaches(meta, layout);
     return layout;
 }
 

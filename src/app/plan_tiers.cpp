@@ -50,6 +50,11 @@ qint64 gpuBytes(const PlanTiers::Input &input, int gpu, int start, int count) {
     const ModelLayout &layout = *input.layout;
     const bool isLast = gpu == input.gpus.size() - 1;
     qint64 used = BufferModel::computeBufferBytes(layout, input.plan->microBatch, isLast, input.contextSize);
+    if (input.plan->directCacheMib > 0) {
+        const int tail = layout.skippedLayerCount + 1;
+        used += input.plan->directCacheMib * constants::MIB * (count + (isLast ? tail : 0)) /
+                (layout.layerCount + tail);
+    }
     used += isLast ? layout.outputBytes + input.reserveLastBytes : 0;
     for (int layer = start; layer < start + count; ++layer) {
         used += layout.denseBytes.value(layer) +
@@ -78,7 +83,9 @@ QVariantList PlanTiers::tiers(const Input &input) {
     }
     const qint64 ramTier = plan.ramTierBytes;
     qint64 inRam = ramTier;
-    if (plan.useMmap && input.freeRamBytes) {
+    if (plan.directCacheMib > 0) {
+        inRam = std::min(ramTier, input.layout->cpuGlobalBytes + plan.ramBudgetMib * constants::MIB);
+    } else if (plan.useMmap && input.freeRamBytes) {
         inRam = std::clamp<qint64>(*input.freeRamBytes - constants::RAM_SPARE_BYTES, 0, ramTier);
     }
     int ramLayers = 0;
@@ -86,7 +93,7 @@ QVariantList PlanTiers::tiers(const Input &input) {
         ramLayers += homeOf(*input.layout, plan, layer) == Home::Ram ? 1 : 0;
     }
     result.append(tier(QStringLiteral("RAM"), int(input.gpus.size()), inRam, input.freeRamBytes.value_or(0),
-                       translated("experts of %1 layer(s)").arg(ramLayers)));
+                       plan.directCacheMib > 0 ? translated("global weights + expert budget") : translated("experts of %1 layer(s)").arg(ramLayers)));
     if (inRam < ramTier) {
         result.append(tier(QStringLiteral("SSD"), int(input.gpus.size()) + 1, ramTier - inRam, 0,
                            translated("streamed from the SSD")));
@@ -113,7 +120,7 @@ QString PlanTiers::summary(const Input &input) {
         start += plan.gpuLayerCounts[gpu];
     }
     if (ram > 0) {
-        parts.append(translated("%1 in RAM").arg(ram));
+        parts.append((plan.directCacheMib > 0 ? translated("%1 using RAM / SSD") : translated("%1 in RAM")).arg(ram));
     }
     if (split > 0) {
         parts.append(translated("%1 split").arg(split));

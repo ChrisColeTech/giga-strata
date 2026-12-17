@@ -16,6 +16,7 @@ struct RunPlan {
     QStringList logLines;              // every self.log message so far, verbatim (each ends in "\n")
     std::optional<ModelLayout> layout;
     std::optional<QString> draftPath;  // MTP draft to speculate with
+    bool useEmbeddedDraft = false;
     std::optional<QString> mmprojPath; // vision projector to load
     std::optional<Plan> plan;          // nullopt when the run failed
     qint64 reserveLastBytes = 0;       // draft + projector VRAM kept free on the last GPU

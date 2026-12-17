@@ -82,7 +82,7 @@ std::optional<ModelEntry> entryFor(const ModelSource &source, const QString &pat
     if (const auto modified = source.modifiedTimeNs(path)) {
         entry.modified = QDateTime::fromMSecsSinceEpoch(*modified / 1000000);
     }
-    entry.hasDraft = hasDraft;
+    entry.hasDraft = hasDraft || layout.value().embeddedDraftBytes > 0;
     entry.hasProjector = MmprojFinder::find(source, path, {}).has_value();
     entry.hasUsage = QFileInfo::exists(ModelNames::usagePath(usageDirectory, path));
     return entry;

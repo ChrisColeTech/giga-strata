@@ -7,6 +7,9 @@
 #include "synthetic_model.h"
 
 #include "gguf/shard_cache.h"
+#include "common/constants.h"
+#include "plan/placement_planner.h"
+#include "plan_tiers.h"
 
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -46,6 +49,44 @@ private:
     };
 
 private slots:
+    void expertBudgetControlsPlacementAndPreview() {
+        using namespace constants;
+        const HardwareSnapshot hardware{{Gpu{0, QStringLiteral("Test GPU"), 3072, 8192}}, 64 * GIB};
+        PlanRequest request;
+        request.gpuIds = {0};
+        request.microBatch = 128;
+        request.layout.layerCount = 2;
+        request.layout.expertBytes = {2 * GIB, 2 * GIB};
+        request.layout.denseBytes = {0, 0};
+        request.layout.kvBytesPerToken = {0, 0};
+        request.layout.cpuGlobalBytes = 256 * MIB;
+        request.ramOffload = false;
+        QVERIFY(!PlacementPlanner::plan(request, hardware).ok());
+        request.ramOffload = true;
+        request.ramBudgetMib = 2048;
+        QVERIFY(!PlacementPlanner::plan(request, hardware).value().useMmap);
+        request.ramBudgetMib = 1024;
+        request.allowSsd = false;
+        QVERIFY(!PlacementPlanner::plan(request, hardware).ok());
+        request.allowSsd = true;
+        request.directCacheMib = 256;
+        const auto result = PlacementPlanner::plan(request, hardware);
+        QVERIFY(result.ok());
+        QVERIFY(result.value().useMmap);
+        const auto tiers = PlanTiers::tiers({&request.layout, &result.value(), hardware.gpus, 0, 0, hardware.freeRamBytes});
+        QCOMPARE(tiers.size(), 3);
+        QCOMPARE(tiers[1].toMap().value(QStringLiteral("usedBytes")).toLongLong(), GIB + 256 * MIB);
+        QCOMPARE(tiers[2].toMap().value(QStringLiteral("usedBytes")).toLongLong(), GIB);
+        request.ramBudgetMib = 0;
+        QCOMPARE(PlacementPlanner::plan(request, hardware).value().ramBudgetMib, 0);
+        request.layout.expertBytes = {MIB, MIB};
+        request.ramOffload = false;
+        const auto fits = PlacementPlanner::plan(request, hardware);
+        QVERIFY(fits.ok());
+        QVERIFY(fits.value().cpuExpertLayers.isEmpty());
+        QVERIFY(!fits.value().useMmap);
+    }
+
     void plansTheModelWithItsSavedParameters() {
         World world;
         QSignalSpy planned(world.runner.get(), &PlannerRunner::planChanged);
@@ -113,7 +154,11 @@ private slots:
         World world;
         world.runner->setModelPath(world.model);
         world.runner->setParameter(QStringLiteral("ctx"), QStringLiteral("8192"));
+        world.runner->setParameter(QStringLiteral("ram_gb"), QStringLiteral("6.5"));
+        world.runner->setParameter(QStringLiteral("ram_offload"), false);
         QVERIFY(world.runner->save());
+        QCOMPARE(world.configs->load(world.model).value(QStringLiteral("ram_gb")).toString(), QStringLiteral("6.5"));
+        QVERIFY(!world.configs->load(world.model).value(QStringLiteral("ram_offload")).toBool());
         QVERIFY(!world.runner->isDirty());
         QCOMPARE(world.configs->load(world.model).value(QStringLiteral("ctx")).toString(), QStringLiteral("8192"));
         world.runner->resetToDefaults();

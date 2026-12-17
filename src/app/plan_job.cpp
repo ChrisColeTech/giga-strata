@@ -46,7 +46,8 @@ QVariantMap modelInfo(const PlanJobInput &input, const RunSettings &settings, co
         info.insert(QStringLiteral("files"), int(shards.value().size()));
     }
     info.insert(QStringLiteral("draftPath"),
-                DraftFinder::find(models, settings.modelPath, {input.modelsDirectory}).value_or(QString()));
+                layout && layout->embeddedDraftBytes > 0 ? settings.modelPath :
+                    DraftFinder::find(models, settings.modelPath, {input.modelsDirectory}).value_or(QString()));
     info.insert(QStringLiteral("projectorPath"),
                 MmprojFinder::find(models, settings.modelPath, {input.modelsDirectory}).value_or(QString()));
     const QString usagePath = ModelNames::usagePath(input.usageDirectory, settings.modelPath);

@@ -48,6 +48,25 @@ private slots:
         QCOMPARE(layout.totalBytes, 501);
     }
 
+    void nemoHybridAndEmbeddedDraft() {
+        const QVariantMap meta{{QStringLiteral("general.architecture"), QStringLiteral("nemochonk")},
+                               {QStringLiteral("nemochonk.block_count"), 3},
+                               {QStringLiteral("nemochonk.nextn_predict_layers"), 1},
+                               {QStringLiteral("nemochonk.attention.head_count_kv"), QVariantList{0, 1, 1}},
+                               {QStringLiteral("nemochonk.attention.key_length"), 128},
+                               {QStringLiteral("nemochonk.attention.indexer.key_length"), 64},
+                               {QStringLiteral("nemochonk.ssm.inner_size"), 128},
+                               {QStringLiteral("nemochonk.ssm.state_size"), 16},
+                               {QStringLiteral("nemochonk.ssm.group_count"), 4},
+                               {QStringLiteral("nemochonk.ssm.conv_kernel"), 4}};
+        const auto layout = LayoutReader::fromShards(meta, {{QStringLiteral("blk.2.ffn_up_exps.weight"), 500},
+                                                            {QStringLiteral("blk.2.attn_q.weight"), 50}});
+        QCOMPARE(layout.embeddedDraftBytes, 550);
+        QCOMPARE(layout.kvBytesPerToken, QVector<qint64>({0, 512}));
+        QCOMPARE(layout.indexerCacheBytesPerToken, 128);
+        QCOMPARE(layout.recurrentStateBytes, 11776);
+    }
+
     void kvVariants() {
         QVariantMap meta{{QStringLiteral("general.architecture"), QStringLiteral("a")},
                          {QStringLiteral("a.block_count"), 4},

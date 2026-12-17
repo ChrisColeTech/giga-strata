@@ -12,6 +12,8 @@
 struct Plan {
     QStringList args;
     bool useMmap = false;
+    int directCacheMib = 0;
+    qint64 ramBudgetMib = 0;
     int microBatch = 2048;       // [ubatch]
     int recurrentSets = 4;
     qint64 reserveLastBytes = 0; // draft + projector kept free on the last GPU at that micro-batch
