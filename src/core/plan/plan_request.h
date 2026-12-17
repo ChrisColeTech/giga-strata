@@ -29,6 +29,9 @@ struct PlanRequest {
     qint64 contextSize = 0;
     qint64 marginMib = 0;
     bool allowSsd = true;
+    bool ramOffload = true;
+    std::optional<qint64> ramBudgetMib;
+    int directCacheMib = 0;
     std::optional<int> microBatch;    // nullopt = "auto"
     qint64 reserveLastBytes = 0;      // draft + vision projector reserve on the last GPU
     // The same reserve if "auto" settles on the small micro-batch: the draft runs with the model's

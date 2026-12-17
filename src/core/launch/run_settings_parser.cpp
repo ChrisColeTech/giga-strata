@@ -74,7 +74,17 @@ Result<RunSettings> RunSettingsParser::parse(const QVariantMap &values) {
     settings.microBatch = fixedBatch;
     settings.host = python_text::strip(text(values, "host"));
     settings.port = python_text::strip(text(values, "port"));
-    settings.useMmap = flag(values, "mmap", true);
+    settings.ramOffload = flag(values, "ram_offload", true);
+    settings.useMmap = settings.ramOffload && flag(values, "mmap", true);
+    const QString ram = text(values, "ram_gb").trimmed().toLower();
+    if (settings.ramOffload && !ram.isEmpty() && ram != QLatin1String("auto")) {
+        bool ok = false;
+        const double gb = ram.toDouble(&ok);
+        if (!ok || !(gb >= 0 && gb <= 1048576)) {
+            return Result<RunSettings>::failure(QStringLiteral("RAM allocation must be Auto or a non-negative number of GB up to 1048576."));
+        }
+        settings.ramBudgetMib = qint64(gb * 1024);
+    }
     settings.useFlashAttention = flag(values, "fa", true);
     settings.extraArgs = extra.value();
     settings.autoServer = flag(values, "auto_server", true);

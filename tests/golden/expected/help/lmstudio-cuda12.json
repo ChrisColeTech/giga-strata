@@ -7,6 +7,7 @@
   "--lazy-mode",
   "--load-mode",
   "--mmproj-device",
+  "--moe-cache-mib",
   "--no-op-offload",
   "--override-tensor",
   "draft-mtp",

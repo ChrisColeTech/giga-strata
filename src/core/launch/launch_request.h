@@ -19,4 +19,5 @@ struct LaunchRequest {
     std::optional<QString> draftPath;   // MTP draft, already checked against flags and arch
     std::optional<QString> mmprojPath;
     QSet<QString> flags;                // optional flags this build understands (detect_flags)
+    bool useEmbeddedDraft = false;
 };

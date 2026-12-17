@@ -196,9 +196,34 @@ Result<Plan> PlacementPlanner::plan(const PlanRequest &request, const HardwareSn
     }
     // 100 * int / int in Python: exact integer product, then one correctly rounded division
     const double vramShare = double(100 * gpuExpertBytes) / double(totalExpertBytes != 0 ? totalExpertBytes : 1);
-    plan.report.append(QStringLiteral("Experts: %1% in VRAM, %2 layer(s) / %3 in RAM")
-                           .arg(python_format::fixed(vramShare, 0)).arg(plan.cpuExpertLayers.size()).arg(gib(plan.ramTierBytes)));
-    decideRamTier(request, hardware, plan);
+    const qint64 hostExperts = totalExpertBytes - gpuExpertBytes;
+    if (!request.ramOffload && hostExperts > 0) {
+        return Result<Plan>::failure(QStringLiteral("GPU-only placement needs %1 more VRAM for experts. Enable RAM offload or reduce context.")
+                                         .arg(gib(hostExperts)));
+    }
+    if (request.ramBudgetMib && hostExperts > 0) {
+        plan.ramBudgetMib = *request.ramBudgetMib;
+        if (hardware.freeRamBytes) {
+            const auto available = *hardware.freeRamBytes - constants::RAM_SPARE_BYTES - layout.cpuGlobalBytes;
+            plan.ramBudgetMib = std::min(plan.ramBudgetMib, std::max<qint64>(0, available / constants::MIB));
+        }
+    }
+    const qint64 budget = plan.ramBudgetMib * constants::MIB;
+    if (request.ramBudgetMib && hostExperts > budget) {
+        if (!request.allowSsd || request.perExpert) {
+            return Result<Plan>::failure(QStringLiteral("Offloaded experts need %1; usable RAM allocation is %2. Increase it or enable SSD streaming with whole-layer placement.")
+                                             .arg(gib(hostExperts), gib(budget)));
+        }
+        plan.directCacheMib = request.directCacheMib;
+        plan.useMmap = true;
+        plan.report.append(QStringLiteral("Experts: %1% in VRAM, up to %2 in RAM, at least %3 SSD-backed (%4 MiB GPU cache)")
+                               .arg(python_format::fixed(vramShare, 0), gib(budget), gib(hostExperts - budget))
+                               .arg(plan.directCacheMib));
+    } else {
+        plan.report.append(QStringLiteral("Experts: %1% in VRAM, %2 layer(s) / %3 in RAM")
+                               .arg(python_format::fixed(vramShare, 0)).arg(plan.cpuExpertLayers.size()).arg(gib(plan.ramTierBytes)));
+        decideRamTier(request, hardware, plan);
+    }
 
     plan.devicePrefix = gpuDevicePrefix(gpus.value());
     plan.args = serverArgs(request, plan, int(gpus.value().size()));

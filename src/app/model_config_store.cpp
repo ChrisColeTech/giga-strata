@@ -14,7 +14,8 @@ namespace {
 
 const QStringList &boolKeys() {
     static const QStringList keys{QStringLiteral("mmap"),   QStringLiteral("fa"),           QStringLiteral("mtp"),
-                                  QStringLiteral("vision"), QStringLiteral("record_usage"), QStringLiteral("per_expert")};
+                                  QStringLiteral("vision"), QStringLiteral("record_usage"), QStringLiteral("per_expert"),
+                                  QStringLiteral("ram_offload")};
     return keys;
 }
 
@@ -53,7 +54,8 @@ const QStringList &ModelConfigStore::keys() {
                                    QStringLiteral("ubatch"), QStringLiteral("extra"),        QStringLiteral("mmap"),
                                    QStringLiteral("fa"),     QStringLiteral("mtp"),          QStringLiteral("vision"),
                                    QStringLiteral("mmproj"), QStringLiteral("record_usage"), QStringLiteral("per_expert"),
-                                   QStringLiteral("headroom"), QStringLiteral("kv_bits")};
+                                   QStringLiteral("headroom"), QStringLiteral("kv_bits"), QStringLiteral("ram_offload"),
+                                   QStringLiteral("ram_gb")};
     return order;
 }
 
@@ -67,6 +69,9 @@ QVariantMap ModelConfigStore::load(const QString &modelPath) {
     if (!saved.ok()) {
         emit errorOccurred(saved.error());
         return values;
+    }
+    if (!saved.value().contains(QStringLiteral("ram_gb")) && saved.value().value(QStringLiteral("force_ssd")).toBool()) {
+        values.insert(QStringLiteral("ram_gb"), QStringLiteral("0"));
     }
     for (const QString &key : keys()) {
         const QJsonValue value = saved.value().value(key);
@@ -99,7 +104,8 @@ QVariantMap ModelConfigStore::defaults() const {
             {QStringLiteral("fa"), true},                    {QStringLiteral("mtp"), true},
             {QStringLiteral("vision"), false},               {QStringLiteral("mmproj"), QString()},
             {QStringLiteral("record_usage"), false},         {QStringLiteral("per_expert"), false},
-            {QStringLiteral("headroom"), QString()},         {QStringLiteral("kv_bits"), QString()}};
+            {QStringLiteral("headroom"), QString()},         {QStringLiteral("kv_bits"), QString()},
+            {QStringLiteral("ram_offload"), true},           {QStringLiteral("ram_gb"), QStringLiteral("auto")}};
 }
 
 QString ModelConfigStore::configPath(const QString &modelPath) const {
@@ -147,6 +153,7 @@ bool ModelConfigStore::write(const QString &modelPath, const QVariantMap &values
     // Keys this version does not know (a newer app, a hand edit) are kept as they are.
     const auto existing = SettingsFile::read(path);
     QJsonObject document = existing.ok() ? existing.value() : QJsonObject();
+    document.remove(QStringLiteral("force_ssd"));
     for (auto it = values.cbegin(); it != values.cend(); ++it) {
         document.insert(it.key(), QJsonValue::fromVariant(it.value()));
     }

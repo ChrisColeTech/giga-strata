@@ -9,6 +9,8 @@
 #include "plan/placement_planner.h"
 #include "plan/tuning_tables.h"
 
+#include <algorithm>
+
 namespace {
 
 // --spec-draft-n-max, as CommandBuilder passes it.
@@ -52,6 +54,12 @@ public:
         }
         if (!readLayout()) {
             return false;
+        }
+        if (m_run.layout->embeddedDraftBytes > 0) {
+            m_run.useEmbeddedDraft = m_environment.flags.contains(QStringLiteral("draft-mtp"));
+            log(m_run.useEmbeddedDraft ? QStringLiteral("[MTP] Using embedded NemoChonk draft\n")
+                                      : QStringLiteral("[MTP] Server lacks draft-mtp; skipping embedded draft\n"));
+            return true;
         }
         if (!TuningTables::speculationFor(m_run.layout->arch)) {
             return true;
@@ -106,8 +114,9 @@ public:
     bool reserveBytes(qint64 &reserve, int autoBatch) {
         reserve = 0;
         const ModelSource &models = *m_environment.models;
-        if (m_run.draftPath) {
-            const auto size = models.fileSize(*m_run.draftPath);
+        if (m_run.draftPath || m_run.useEmbeddedDraft) {
+            const auto size = m_run.useEmbeddedDraft ? std::optional<qint64>(m_run.layout->embeddedDraftBytes)
+                                                     : models.fileSize(*m_run.draftPath);
             if (!size) {
                 return fail(QStringLiteral("Cannot read %1.").arg(*m_run.draftPath));
             }
@@ -154,16 +163,40 @@ public:
         request.contextSize = m_settings.contextSize;
         request.marginMib = m_settings.marginMib;
         request.allowSsd = m_settings.useMmap;
+        request.ramOffload = m_settings.ramOffload;
+        request.ramBudgetMib = m_settings.ramBudgetMib;
         request.microBatch = m_settings.microBatch;
         request.reserveLastBytes = reserve;
         request.smallBatchReserveBytes = smallReserve;
-        if (m_run.draftPath) {
+        if (m_run.useEmbeddedDraft) {
+            request.recurrentSets *= 2; // one speculative token
+        } else if (m_run.draftPath) {
             request.recurrentSets *= 1 + DRAFT_TOKENS;
         }
         request.perExpert = perExpert.value().request;
-        const auto plan = PlacementPlanner::plan(request, m_environment.hardware, cancel);
+        auto plan = PlacementPlanner::plan(request, m_environment.hardware, cancel);
         if (!plan.ok()) {
             return fail(plan.error());
+        }
+        if (request.ramBudgetMib && plan.value().useMmap && !plan.value().cpuExpertLayers.isEmpty()) {
+            if (!m_environment.flags.contains(QStringLiteral("--moe-cache-mib")) ||
+                !m_environment.flags.contains(QStringLiteral("--load-mode")) ||
+                !m_environment.flags.contains(QStringLiteral("STRATA_MOE_RAM_MIB")) || request.perExpert) {
+                return fail(QStringLiteral("Manual RAM overflow needs a RAM-budget capable llama-server and whole-layer placement. Use Auto or increase RAM allocation."));
+            }
+            for (const QString &arg : m_settings.extraArgs) {
+                if (arg == QLatin1String("-lm") || arg.startsWith(QLatin1String("--load-mode")) ||
+                    arg.startsWith(QLatin1String("--moe-cache"))) {
+                    return fail(QStringLiteral("Remove load-mode and MoE cache overrides to stream beyond the RAM allocation."));
+                }
+            }
+            request.directCacheMib = 2048;
+            // The server divides the cache by tensor split. Leave extra room for staging buffers.
+            request.marginMib += 128 + request.directCacheMib / std::max(1, int(request.gpuIds.size()));
+            plan = PlacementPlanner::plan(request, m_environment.hardware, cancel);
+            if (!plan.ok()) {
+                return fail(plan.error());
+            }
         }
         for (const QString &line : plan.value().report) {
             log(QStringLiteral("[PLANNER] %1\n").arg(line));

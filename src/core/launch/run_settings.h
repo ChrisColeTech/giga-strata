@@ -18,6 +18,8 @@ struct RunSettings {
     QString host;
     QString port;
     bool useMmap = true;           // [mmap] allow SSD streaming
+    bool ramOffload = true;
+    std::optional<qint64> ramBudgetMib;
     bool useFlashAttention = true; // [fa]
     QStringList extraArgs;         // [extra] tokenized
     bool autoServer = true;        // [auto_server]

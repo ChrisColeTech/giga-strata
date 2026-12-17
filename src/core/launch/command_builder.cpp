@@ -11,7 +11,10 @@ bool hasFlag(const LaunchRequest &request, const char *flag) {
 
 void appendMemoryMode(const LaunchRequest &request, const Plan &plan, QStringList &argv) {
     if (hasFlag(request, "--load-mode")) {
-        argv << QStringLiteral("-lm") << (plan.useMmap ? QStringLiteral("mmap") : QStringLiteral("none"));
+        // The RAM-budget server registers mmap'd expert tensors only in auto mode.
+        const QString mode = plan.directCacheMib > 0 ? QStringLiteral("auto")
+                           : plan.useMmap ? QStringLiteral("mmap") : QStringLiteral("none");
+        argv << QStringLiteral("-lm") << mode;
     } else if (!plan.useMmap) {
         argv << QStringLiteral("--no-mmap");
     }
@@ -38,6 +41,11 @@ void appendTuning(const LaunchRequest &request, const Plan &plan, LaunchCommand 
 }
 
 void appendSpeculation(const LaunchRequest &request, const Plan &plan, QStringList &argv) {
+    if (request.useEmbeddedDraft) {
+        argv << QStringLiteral("--spec-type") << QStringLiteral("draft-mtp")
+             << QStringLiteral("--spec-draft-n-max") << QStringLiteral("1");
+        return;
+    }
     const auto speculation = TuningTables::speculationFor(plan.arch);
     if (!request.draftPath || !speculation) {
         return;
@@ -70,6 +78,11 @@ LaunchCommand CommandBuilder::build(const LaunchRequest &request, const Plan &pl
         argv << QStringLiteral("--fit") << QStringLiteral("off"); // keep llama.cpp from overriding the plan
     }
     appendMemoryMode(request, plan, argv);
+    if (plan.directCacheMib > 0) {
+        argv << QStringLiteral("--moe-cache-mib") << QString::number(plan.directCacheMib);
+        command.environment.append({QStringLiteral("LLAMA_MOE_CACHE_DIRECT_IO"), QStringLiteral("1")});
+        command.environment.append({QStringLiteral("STRATA_MOE_RAM_MIB"), QString::number(plan.ramBudgetMib)});
+    }
     if (plan.arch == QLatin1String("deepseek41") && plan.useMmap) {
         // The Engram table is accessed by row. A bulk read of all expert
         // shards would also churn the page cache on an SSD-tier launch.

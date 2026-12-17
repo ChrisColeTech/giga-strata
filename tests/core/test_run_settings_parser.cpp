@@ -19,6 +19,21 @@ private:
     }
 
 private slots:
+    void ramBudgetIsOptionalAndGpuOnlyDisablesStreaming() {
+        auto values = valid();
+        values.insert(QStringLiteral("mmap"), true);
+        QVERIFY(!RunSettingsParser::parse(values).value().ramBudgetMib);
+        values.insert(QStringLiteral("ram_gb"), QStringLiteral("1.5"));
+        QCOMPARE(*RunSettingsParser::parse(values).value().ramBudgetMib, 1536);
+        values.insert(QStringLiteral("ram_gb"), QStringLiteral("-1"));
+        QVERIFY(!RunSettingsParser::parse(values).ok());
+        values.insert(QStringLiteral("ram_offload"), false);
+        const auto gpuOnly = RunSettingsParser::parse(values);
+        QVERIFY(gpuOnly.ok());
+        QVERIFY(!gpuOnly.value().useMmap);
+        QVERIFY(!gpuOnly.value().ramOffload);
+    }
+
     void convertsLikePython() {
         const auto settings = RunSettingsParser::parse(valid());
         QVERIFY(settings.ok());

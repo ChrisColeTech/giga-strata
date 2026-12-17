@@ -45,12 +45,40 @@ PropertySection {
     }
 
     PropertyRow {
-        label: qsTr("SSD stream")
-        toolTipText: qsTr("SSD stream: when the RAM tier does not fit in free RAM, stream it from disk instead of loading it up front. Flash attn passes -fa on, which lowers the attention VRAM overhead.")
+        label: qsTr("RAM offload")
+        toolTipText: qsTr("Allow expert weights that do not fit on the GPUs to use RAM. Turn off to require all experts in VRAM.")
+        Toggle {
+            accessibleName: qsTr("RAM offload")
+            isOn: root.parameters.ram_offload !== false
+            onSwitched: isOn => PlannerRunner.setParameter("ram_offload", isOn)
+        }
+    }
+
+    PropertyRow {
+        label: qsTr("RAM allocation")
+        status: qsTr("GB")
+        disabledReason: root.parameters.ram_offload === false ? qsTr("Enable RAM offload to set a budget.") : ""
+        toolTipText: qsTr("Maximum RAM for offloaded expert weights, not total process memory. Auto uses available RAM. Enter 0 to stream all offloaded experts.")
+        NumberField {
+            allowAuto: true
+            allowDecimal: true
+            placeholderText: "Auto"
+            text: String(root.parameters.ram_gb ?? "auto")
+            fieldHeight: Theme.propertyControlHeight
+            Layout.preferredWidth: Theme.columnSizeWidth
+            Layout.fillWidth: false
+            onCommitted: value => PlannerRunner.setParameter("ram_gb", value.trim() || "auto")
+        }
+    }
+
+    PropertyRow {
+        label: qsTr("SSD streaming")
+        toolTipText: qsTr("Stream expert weights beyond the RAM allocation. Manual limits with overflow require a compatible server. Flash attention reduces VRAM requirements.")
 
         Toggle {
             accessibleName: qsTr("SSD streaming")
-            isOn: root.parameters.mmap === true
+            enabled: root.parameters.ram_offload !== false
+            isOn: enabled && root.parameters.mmap === true
             onSwitched: isOn => PlannerRunner.setParameter("mmap", isOn)
         }
 
