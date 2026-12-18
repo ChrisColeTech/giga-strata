@@ -104,3 +104,64 @@ peaking at 4,117 MB/s. Chat, tool calling and a 6,600-token review passed.
 The review processed 78.9 input tok/s and generated 31.7 tok/s, with first
 visible text at 101.89 s and completion at 106.99 s. This review used updated
 source, so the prompt and answer lengths differ from the RAM run.
+
+## AtomicChat Q3_K_M comparison
+
+Tested `AtomicChat/NemoChonk-Nano-95B-A7B-Preview-GGUF` revision
+`33135485d074dfb14ae97e65f0c42b35b320fa89`, file
+`NemoChonk-Nano-95B-A7B-Preview-Q3_K_M/NemoChonk-Nano-95B-A7B-Preview-Q3_K_M.gguf`.
+Verified SHA-256 `2aa9ec382b285157a400cc46cc219fb787c8f80e2df9d83e6e0afe3b2da75b2d`.
+Used the same PR 35025 server with the RAM-budget patch, Q8 K/V, 16 threads,
+768 MiB margin, one slot, context 1000000 (server padded to 1000192).
+Q3 used the v15 template exported from the MXFP4 server's `/props` via
+`--chat-template-file`. All 28 Q3 expert layers were GPU-resident.
+
+Same 6763-token review, no prompt reuse, one sample per profile:
+
+| Profile | Micro-batch | Input tok/s | Decode tok/s | Generated tokens | First visible | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| BF16/MXFP4 with MTP | 1024 | 679 | 38.3 | 468 | 18.33 s | 22.21 s |
+| Q3_K_M without MTP | 128 | 3069 | 155.7 | 518 | 4.65 s | 5.60 s |
+
+This compares working profiles, not quantization alone. Q3 passed short chat,
+code review and structured tool calling, then retrieved three keys in order
+from 34793 input tokens in 11.77 s. The million-token retrieval above was
+only tested on MXFP4.
+
+### Q3_K_M on one versus two RTX 5090s
+
+Same Q3 settings and 6763-token input as above; only the GPU selection
+changed. One sample per configuration, zero cached prompt tokens.
+
+| GPUs | GPU expert layers | Input tok/s | Decode tok/s | Generated tokens | First visible | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| 0 | 11/28 | 224.8 | 56.8 | 587 | 37.82 s | 40.47 s |
+| 0,1 | 28/28 | 3068.8 | 155.7 | 518 | 4.65 s | 5.60 s |
+
+`CUDA_VISIBLE_DEVICES=0` left 17 expert layers on the CPU (25.6 GiB host
+model buffer), without SSD streaming. Chat, code review and tool calling
+passed. Both runs reserved a 1M context; neither filled it.
+
+### Paired quality evaluation
+
+Run `python scripts/quality-nemochonk.py LABEL --groups js crux math tools qualified 32k 128k 512k 998k`
+with `requests` and `mini-racer` installed, using a fresh label per profile.
+Results resume from `logs/nemo-eval/LABEL.jsonl`. Use `--port` for a non-default server.
+Both profiles used two GPUs, context 1000000, Q8 K/V, micro-batch 128,
+the same v15 template, low reasoning effort, temperature zero and no prompt reuse.
+MXFP4 used one MTP token and six host expert layers; Q3 used neither.
+
+| Test | Q3_K_M | BF16/MXFP4 |
+|---|---:|---:|
+| MultiPL-E HumanEval JS, executable tests | 27/30 | 27/30 |
+| CRUXEval Python output prediction | 19/20 | 18/20 |
+| GSM8K numeric answers | 19/20 | 19/20 |
+| Tool arguments, short repository names | 16/20 | 16/20 |
+| Same patterns, owner/repository names | 20/20 | 16/20 |
+| Total, excluding retrieval | 101/110 in 184.5 s | 96/110 in 358.8 s |
+
+Each retrieval prompt requested three ordinary hexadecimal values from a
+log of similar records. At 32K, 128K, 512K and 998K respectively, Q3 returned
+3, 2, 1 and 0 correct values; MXFP4 returned 3, 2, 0 and 0. This is harder than
+finding distinctive named markers in the earlier million-token test.
+One run per case, repeated tool patterns and one log per length limit generalization.
