@@ -1,10 +1,16 @@
 # NemoChonk Nano 95B A7B Preview — Windows, 2026-12-17
 
-Tested with two RTX 5090s and a Core Ultra 9 285K. Use the server from
-[llama.cpp PR 35025](https://github.com/ggml-org/llama.cpp/pull/35025),
-commit `374b0e32a84b8d34a7c839bdf9bc000312013628` (MSVC Release, CUDA 13,
-SM 120). Select this server in Settings or deploy it separately. The standard
-release server pin predates NemoChonk. This pairing is for text, not vision.
+Use the bundled server. If you previously selected an older external server,
+clear that override in File > Settings > Server. The fork integrates
+[llama.cpp PR 35025](https://github.com/ggml-org/llama.cpp/pull/35025)
+through `374b0e32a84b8d34a7c839bdf9bc000312013628`, the revision used for
+the benchmarks below (two RTX 5090s, Core Ultra 9 285K, MSVC Release,
+CUDA 13, SM 120). These tests cover text, not vision.
+
+For the early text-only NemoChonk GGUF template (including Uncensored
+Q3_K_M), the bundled server uses the v15 template for reasoning and tools.
+No template file or special launcher is needed. Explicit template overrides
+still take precedence.
 
 Download both parts and select the first. Both SHA-256 hashes matched the Hub.
 
@@ -63,8 +69,7 @@ synthetic retrieval test, not a million-token code review.
 
 ## RAM budget and SSD streaming
 
-Apply `scripts/nemochonk-ram.patch` with `git apply` in the pinned llama.cpp
-checkout, then rebuild `llama-server` and its DLLs. Use the same server for
+The RAM budget is built into the pinned fork. Use the same server for
 preview and launch. The app checks its help for `STRATA_MOE_RAM_MIB`.
 Manual overflow uses whole-layer placement, `-lm auto`, a 2048 MiB GPU
 expert cache, and direct I/O for tensors outside the budget. Do not add

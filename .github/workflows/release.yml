@@ -120,6 +120,7 @@ jobs:
           Expand-Archive "$env:RUNNER_TEMP\llama-server-win64-cuda13.zip" -DestinationPath $server -Force
           Get-Content "$server\BUILD_INFO.txt"
           if (-not (Test-Path "$server\llama-server.exe")) { throw "llama-server.exe missing from $tag" }
+          python scripts/check-bundled-server.py --static "$server\llama-server.exe"
 
       - name: Assemble the app folder and zip it
         id: package
@@ -207,6 +208,7 @@ jobs:
         run: |
           app="build/release/bin/Giga Strata.app"
           cat "$app/Contents/MacOS/server/BUILD_INFO.txt"
+          python3 scripts/check-bundled-server.py "$app/Contents/MacOS/server/llama-server"
           codesign --verify --deep --strict "$app"
           name="Giga-Strata-${{ needs.version.outputs.version }}-macos-arm64"
           mkdir -p dist
@@ -308,6 +310,7 @@ jobs:
         id: package
         run: |
           cat build/release/bin/server/BUILD_INFO.txt
+          python3 scripts/check-bundled-server.py --static build/release/bin/server/llama-server
           scripts/package-linux.sh
           name="Giga-Strata-${{ needs.version.outputs.version }}-linux-x86_64"
           mkdir -p dist

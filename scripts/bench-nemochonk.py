@@ -58,7 +58,7 @@ def run(case, prompt, **extra):
                           wall_s=round(time.perf_counter() - start, 3), timings=timings,
                           finish=finish, answer=text, tool=name, arguments=arguments)), flush=True)
     if case == "chat":
-        assert "paris" in text.lower()
+        assert text.strip().rstrip(".").lower() == "paris", text
     elif case == "code":
         assert finish == "stop" and "K7M4" in text and ">= " in text
         assert timings["prompt_n"] >= 5000

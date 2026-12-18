@@ -64,8 +64,8 @@ Each download includes everything the app needs, including the server it runs. T
 Under **Parameters → Advanced**, **RAM offload** allows experts that do not fit in VRAM to run
 from host memory. **RAM allocation** accepts `Auto` or a GB limit for offloaded expert weights.
 **SSD streaming** allows overflow. Set the allocation to `0` to stream all offloaded experts.
-Manual overflow requires the [RAM-budget server patch](docs/10-NEMOCHONK.md); the standard
-server still supports automatic placement. Turn RAM offload off to require GPU-only experts.
+The bundled server supports [NemoChonk and manual RAM overflow](docs/10-NEMOCHONK.md).
+Turn RAM offload off to require GPU-only experts.
 
 Each model keeps its own parameters. Every run's server log is saved: in `logs\` next to the app on Windows,
 `~/Library/Logs/giga-strata` on macOS and `~/.local/state/giga-strata/logs` on Linux.
