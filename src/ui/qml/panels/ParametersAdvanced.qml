@@ -30,7 +30,7 @@ PropertySection {
 
     PropertyRow {
         label: qsTr("Micro-batch")
-        toolTipText: qsTr("auto = 2048 if all experts fit in VRAM, else 512 when that fits more.")
+        toolTipText: qsTr("Auto starts at 2048 and tries 512 to fit more experts in VRAM. NemoChonk can also use 128 for long contexts.")
 
         NumberField {
             placeholderText: "auto"

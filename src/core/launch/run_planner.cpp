@@ -15,7 +15,7 @@ namespace {
 
 // --spec-draft-n-max, as CommandBuilder passes it.
 constexpr int DRAFT_TOKENS = 3;
-// The two sizes "-ub auto" chooses between.
+// Standard sizes for "-ub auto"; NemoChonk has one more long-context fallback.
 constexpr int DRAFT_SIZING_MICRO_BATCH = 2048;
 constexpr int DRAFT_SIZING_SMALL_MICRO_BATCH = 512;
 
@@ -168,6 +168,13 @@ public:
         request.microBatch = m_settings.microBatch;
         request.reserveLastBytes = reserve;
         request.smallBatchReserveBytes = smallReserve;
+        if (!request.microBatch && request.layout.arch == QLatin1String("nemochonk")) {
+            qint64 nemoReserve = 0;
+            if (!reserveBytes(nemoReserve, PlanRequest::NEMO_SMALL_BATCH)) {
+                return false;
+            }
+            request.nemoSmallBatchReserveBytes = nemoReserve;
+        }
         if (m_run.useEmbeddedDraft) {
             request.recurrentSets *= 2; // one speculative token
         } else if (m_run.draftPath) {

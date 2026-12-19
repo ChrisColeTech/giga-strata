@@ -158,22 +158,38 @@ Result<Plan> PlacementPlanner::plan(const PlanRequest &request, const HardwareSn
     plan.microBatch = request.microBatch.value_or(LARGE_MICRO_BATCH);
     plan.reserveLastBytes = request.reserveLastBytes;
     auto placement = placeWith(plan.microBatch, plan.reserveLastBytes);
+    const bool nemo = layout.arch == QLatin1String("nemochonk");
+    if (!request.microBatch) {
+        const auto trySmaller = [&](int batch, qint64 smallReserve) {
+            // At 1M even the initial scratch reservation can exceed a device.
+            // A failed large trial must not prevent a smaller viable plan.
+            if (placement.ok() && placement.value().cpuExpertLayers.isEmpty() && placement.value().warnings.isEmpty()) {
+                return;
+            }
+            auto small = placeWith(batch, smallReserve);
+            if (small.ok() && (!placement.ok() ||
+                               (nemo && !placement.value().warnings.isEmpty()) ||
+                               totalExpertBytes - small.value().gpuExpertBytes <=
+                                   double(totalExpertBytes - placement.value().gpuExpertBytes) * SMALL_BATCH_RAM_RATIO)) {
+                placement = std::move(small);
+                plan.microBatch = batch;
+                plan.reserveLastBytes = smallReserve;
+            }
+        };
+        if (nemo || (placement.ok() && !placement.value().cpuExpertLayers.isEmpty())) {
+            trySmaller(SMALL_MICRO_BATCH, request.smallBatchReserveBytes.value_or(request.reserveLastBytes));
+        }
+        if (nemo) {
+            trySmaller(PlanRequest::NEMO_SMALL_BATCH, request.nemoSmallBatchReserveBytes.value_or(request.reserveLastBytes));
+        }
+        plan.report.append(QStringLiteral("Micro-batch: auto -> %1").arg(plan.microBatch) +
+                           (plan.microBatch < LARGE_MICRO_BATCH ? QStringLiteral(" (frees VRAM for experts; prompts read a bit slower)") : QString()));
+    }
     if (!placement.ok()) {
         return Result<Plan>::failure(placement.error());
     }
-    if (!request.microBatch) {
-        if (!placement.value().cpuExpertLayers.isEmpty()) {
-            const qint64 smallReserve = request.smallBatchReserveBytes.value_or(request.reserveLastBytes);
-            auto small = placeWith(SMALL_MICRO_BATCH, smallReserve);
-            if (small.ok() && totalExpertBytes - small.value().gpuExpertBytes <=
-                                  double(totalExpertBytes - placement.value().gpuExpertBytes) * SMALL_BATCH_RAM_RATIO) {
-                placement = std::move(small);
-                plan.microBatch = SMALL_MICRO_BATCH;
-                plan.reserveLastBytes = smallReserve;
-            }
-        }
-        plan.report.append(QStringLiteral("Micro-batch: auto -> %1").arg(plan.microBatch) +
-                           (plan.microBatch == SMALL_MICRO_BATCH ? QStringLiteral(" (frees VRAM for experts; prompts read a bit slower)") : QString()));
+    if (nemo && !placement.value().warnings.isEmpty()) {
+        return Result<Plan>::failure(placement.value().warnings.first());
     }
     const LayerPlacement &placed = placement.value();
     plan.report += placed.lines;

@@ -8,6 +8,7 @@
 
 #include "gguf/shard_cache.h"
 #include "common/constants.h"
+#include "plan/buffer_model.h"
 #include "plan/placement_planner.h"
 #include "plan_tiers.h"
 
@@ -49,6 +50,53 @@ private:
     };
 
 private slots:
+    void nemoAutoFitsMillionTokenContextWithoutCacheOverrides() {
+        using namespace constants;
+        const HardwareSnapshot hardware{{Gpu{0, QStringLiteral("GPU 0"), 32146, 32768},
+                                         Gpu{1, QStringLiteral("GPU 1"), 31602, 32768}}, 100 * GIB};
+        PlanRequest request;
+        request.gpuIds = {0, 1};
+        request.marginMib = 1536;
+        request.contextSize = 1000000;
+        auto &layout = request.layout;
+        layout.arch = QStringLiteral("nemochonk");
+        layout.hasIndexer = true;
+        layout.embeddingLength = 3072;
+        layout.vocabSize = 262144;
+        layout.layerCount = 40;
+        layout.outputBytes = 620 * MIB;
+        layout.indexerCacheBytesPerToken = 256;
+        layout.recurrentStateBytes = 1775616;
+        for (int i = 0; i < 40; ++i) {
+            layout.denseBytes.append(43 * MIB);
+            layout.expertBytes.append(i % 20 < 14 ? 1524 * MIB : 0);
+            layout.kvBytesPerToken.append(i % 5 == 0 ? 1024 : 0);
+        }
+        // Lower bounds from actual CUDA allocations with the app's -ot split.
+        QVERIFY(BufferModel::computeBufferBytes(layout, 512, false, 1000000) >= 5903 * MIB);
+        QVERIFY(BufferModel::computeBufferBytes(layout, 128, false, 1000000) >= 1822 * MIB);
+        const auto result = PlacementPlanner::plan(request, hardware);
+        QVERIFY(result.ok());
+        QCOMPARE(result.value().microBatch, 128);
+        QVERIFY(result.value().cpuExpertLayers.isEmpty());
+        request.microBatch = 512;
+        const auto manual = PlacementPlanner::plan(request, hardware);
+        QVERIFY(manual.ok());
+        QCOMPARE(manual.value().microBatch, 512);
+        QVERIFY(!manual.value().cpuExpertLayers.isEmpty());
+        request.microBatch.reset();
+        request.contextSize = 32768;
+        QCOMPARE(PlacementPlanner::plan(request, hardware).value().microBatch, 2048);
+        request.contextSize = 1000000;
+        request.gpuIds = {0};
+        request.reserveLastBytes = 8 * GIB;
+        request.smallBatchReserveBytes = 6 * GIB;
+        request.nemoSmallBatchReserveBytes = 2 * GIB;
+        const auto retry = PlacementPlanner::plan(request, hardware);
+        QVERIFY(retry.ok());
+        QCOMPARE(retry.value().reserveLastBytes, 2 * GIB);
+    }
+
     void expertBudgetControlsPlacementAndPreview() {
         using namespace constants;
         const HardwareSnapshot hardware{{Gpu{0, QStringLiteral("Test GPU"), 3072, 8192}}, 64 * GIB};

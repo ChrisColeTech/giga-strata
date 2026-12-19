@@ -37,6 +37,8 @@ struct PlanRequest {
     // The same reserve if "auto" settles on the small micro-batch: the draft runs with the model's
     // micro-batch, so it needs less there. nullopt = the reserve does not depend on it.
     std::optional<qint64> smallBatchReserveBytes;
+    static constexpr int NEMO_SMALL_BATCH = 128;
+    std::optional<qint64> nemoSmallBatchReserveBytes;
     // Recurrent state sets llama-server keeps: one per slot (4 by default), and with a draft one
     // more per drafted token to roll back to.
     int recurrentSets = 4;

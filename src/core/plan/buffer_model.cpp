@@ -29,6 +29,13 @@ qint64 indexerScoreBytes(const ModelLayout &layout, qint64 microBatch, qint64 co
     if (layout.arch == QLatin1String("qwen4exp")) {
         return contextSize * (microBatch * QWEN4_INDEXER_BYTES_PER_CELL + QWEN4_INDEXER_BYTES_PER_TOKEN);
     }
+    if (layout.arch == QLatin1String("nemochonk")) {
+        // With Strata's tensor overrides at 1M, CUDA reserved 1476 MiB at ub128
+        // and 5903 MiB at ub512. Host expert placement raised ub128 to 1822 MiB.
+        // Allow 12 bytes per score cell plus staging on each participating GPU.
+        const qint64 padded = (contextSize + 255) / 256 * 256;
+        return padded * (12 * microBatch + 384);
+    }
     return microBatch * contextSize * BYTES_PER_LOGIT;
 }
 
