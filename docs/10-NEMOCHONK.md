@@ -192,3 +192,30 @@ log of similar records. At 32K, 128K, 512K and 998K respectively, Q3 returned
 3, 2, 1 and 0 correct values; MXFP4 returned 3, 2, 0 and 0. This is harder than
 finding distinctive named markers in the earlier million-token test.
 One run per case, repeated tool patterns and one log per length limit generalization.
+
+## NemoChonk Flash 422B A24B IQ3_XXS (2026-12-21)
+
+Tested `Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF`, folder `IQ3_XXS` (four shards,
+163.2 GiB, sizes matched the repository MANIFEST), with server `340456c0be59`, two GPUs,
+context 32768, Auto micro-batch and Auto RAM allocation. The file has no draft block.
+
+Each token reads about 2.9 GiB of expert weights and 22% of the model fits in 64 GiB of
+VRAM, so this model depends on the GPU expert cache. Same `bench-nemochonk.py` code review
+(about 7000 input tokens), one sample per profile:
+
+| Profile | Experts | Input tok/s | Decode tok/s |
+|---|---|---:|---:|
+| Auto before this change | 7 whole layers in VRAM, rest mmap | 13 (stopped) | not reached |
+| Manual RAM allocation before this change | 7 whole layers in VRAM, 2048 MiB cache | 59.9 | 3.4 |
+| Auto now | 32709 MiB cache over all layers, 102.5 GiB RAM, 44.2 GiB SSD | 57.1 | 9.7 |
+
+The 2048 MiB cache held 0.9 tokens' worth of host experts, so nearly every token uploaded
+its experts again. The planner now gives the whole-layer VRAM to one cache when the fixed
+cache would hold under four tokens' worth. Micro-batch 128 with a 768 MiB margin allowed a
+42000 MiB cache and 12 to 14 tok/s on repeated topics, 6 to 10 on a new one.
+
+Chat, code review and tool calling passed. A quality run was stopped after 28 paired cases:
+Flash 26/28 against 25/28 for Nano Uncensored Q3_K_M on the same cases (GSM8K 9/10 and
+9/10, CRUXEval 10/10 and 8/10, tool arguments 7/8 and 8/8). On `--count 100` the Nano
+scored 275/300 at about 150 tok/s. Too few cases to separate the models; the Nano stays
+the working model on this machine.
