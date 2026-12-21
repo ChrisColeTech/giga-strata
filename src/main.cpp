@@ -254,7 +254,15 @@ int main(int argc, char *argv[]) {
             qCritical("Expected --serve <existing GGUF file>");
             return 1;
         }
-        launcher.serve(QDir::toNativeSeparators(model.absoluteFilePath()));
+        // A model without saved parameters defaults to the detected GPUs, so wait for the
+        // first hardware reading.
+        const QString path = QDir::toNativeSeparators(model.absoluteFilePath());
+        if (monitor.snapshot()) {
+            launcher.serve(path);
+        } else {
+            QObject::connect(&monitor, &MonitorController::readingChanged, &launcher,
+                             [&launcher, path] { launcher.serve(path); }, Qt::SingleShotConnection);
+        }
     }
     return QApplication::exec();
 }

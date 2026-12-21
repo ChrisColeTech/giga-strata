@@ -125,6 +125,18 @@ private slots:
         QCOMPARE(tiers.size(), 3);
         QCOMPARE(tiers[1].toMap().value(QStringLiteral("usedBytes")).toLongLong(), GIB + 256 * MIB);
         QCOMPARE(tiers[2].toMap().value(QStringLiteral("usedBytes")).toLongLong(), GIB);
+        // 64 of 512 experts active: one token reads 256 MiB of the host layer, so a 256 MiB
+        // cache holds under four tokens' worth and the whole layer's VRAM joins the cache.
+        request.layout.expertCount = 512;
+        request.layout.expertUsedCount = 64;
+        const auto cached = PlacementPlanner::plan(request, hardware);
+        QVERIFY(cached.ok());
+        QVERIFY(cached.value().gpuExpertLayers.first().isEmpty());
+        QCOMPARE(cached.value().cpuExpertLayers, (QVector<int>{0, 1}));
+        QVERIFY(cached.value().directCacheMib > 2048);
+        QVERIFY(cached.value().args.contains(QStringLiteral("ffn_.*exps=CPU")));
+        request.layout.expertCount = 0;
+        request.layout.expertUsedCount = 0;
         request.ramBudgetMib = 0;
         QCOMPARE(PlacementPlanner::plan(request, hardware).value().ramBudgetMib, 0);
         request.layout.expertBytes = {MIB, MIB};
