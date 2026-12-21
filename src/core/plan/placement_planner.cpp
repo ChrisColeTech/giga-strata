@@ -8,6 +8,7 @@
 #include "plan/layer_placer.h"
 
 #include <algorithm>
+#include <limits>
 #include <numeric>
 
 namespace {
@@ -18,6 +19,9 @@ constexpr int LARGE_MICRO_BATCH = 2048;
 constexpr int SMALL_MICRO_BATCH = 512;
 // Generation speed follows the RAM-tier bytes, so 512 only wins when it shrinks that tier a lot.
 constexpr double SMALL_BATCH_RAM_RATIO = 0.85;
+// A GPU expert cache below this many tokens of host experts misses on almost every token:
+// NemoChonk Flash IQ3_XXS wrote 3.3 tok/s at 0.9 tokens' worth and 12 with one cache.
+constexpr qint64 MIN_CACHE_TOKENS = 4;
 
 Result<QVector<Gpu>> selectGpus(const QVector<int> &gpuIds, const HardwareSnapshot &hardware) {
     QVector<int> known;
@@ -87,6 +91,34 @@ QStringList serverArgs(const PlanRequest &request, const Plan &plan, int gpuCoun
         args << QStringLiteral("--moe-hot") << plan.hotFilePath;
     }
     return args;
+}
+
+// Expert bytes one token reads from the given layers; 0 when the model does not say.
+qint64 tokenExpertBytes(const ModelLayout &layout, const QVector<int> &layers) {
+    if (layout.expertCount <= 0 || layout.expertUsedCount <= 0) {
+        return 0;
+    }
+    qint64 bytes = 0;
+    for (const int layer : layers) {
+        bytes += layout.expertBytes[layer];
+    }
+    return bytes / layout.expertCount * layout.expertUsedCount;
+}
+
+// The largest --moe-cache-mib when no whole expert layer is on a GPU. The server splits the
+// cache like the layers (-ts), so the tightest GPU bounds it.
+qint64 wholeCacheBytes(const PlanRequest &request, const LayerPlacement &placed, qsizetype gpuCount) {
+    const qint64 tail = request.layout.skippedLayerCount + 1;
+    const qint64 parts = std::accumulate(placed.layerCounts.cbegin(), placed.layerCounts.cend(), tail);
+    qint64 cache = std::numeric_limits<qint64>::max();
+    for (qsizetype gpu = 0; gpu < gpuCount; ++gpu) {
+        const qint64 share = placed.layerCounts[gpu] + (gpu == gpuCount - 1 ? tail : 0);
+        if (share > 0) {
+            const qint64 room = placed.spareBytes[gpu] + request.directCacheMib * constants::MIB / gpuCount;
+            cache = std::min(cache, room / share * parts);
+        }
+    }
+    return cache == std::numeric_limits<qint64>::max() ? 0 : cache;
 }
 
 void decideRamTier(const PlanRequest &request, const HardwareSnapshot &hardware, Plan &plan) {
@@ -232,9 +264,31 @@ Result<Plan> PlacementPlanner::plan(const PlanRequest &request, const HardwareSn
         }
         plan.directCacheMib = request.directCacheMib;
         plan.useMmap = true;
-        plan.report.append(QStringLiteral("Experts: %1% in VRAM, up to %2 in RAM, at least %3 SSD-backed (%4 MiB GPU cache)")
-                               .arg(python_format::fixed(vramShare, 0), gib(budget), gib(hostExperts - budget))
-                               .arg(plan.directCacheMib));
+        const qint64 cacheBytes = wholeCacheBytes(request, placed, gpus.value().size());
+        if (plan.directCacheMib * constants::MIB < MIN_CACHE_TOKENS * tokenExpertBytes(layout, plan.cpuExpertLayers) &&
+            cacheBytes > plan.directCacheMib * constants::MIB) {
+            // Every token would upload its experts again. The VRAM of the whole layers serves
+            // more tokens as one cache over every layer.
+            for (QVector<int> &layers : plan.gpuExpertLayers) {
+                layers.clear();
+            }
+            plan.cpuExpertLayers.clear();
+            for (int layer = 0; layer < layout.layerCount; ++layer) {
+                if (layout.expertBytes[layer] != 0) {
+                    plan.cpuExpertLayers.append(layer);
+                }
+            }
+            plan.ramTierBytes += gpuExpertBytes;
+            plan.directCacheMib = int(cacheBytes / constants::MIB);
+            plan.report.append(QStringLiteral("Experts: %1 MiB GPU cache over all layers (%2 tokens' worth), up to %3 in RAM, at least %4 SSD-backed")
+                                   .arg(plan.directCacheMib)
+                                   .arg(python_format::fixed(double(cacheBytes) / double(tokenExpertBytes(layout, plan.cpuExpertLayers)), 1),
+                                        gib(budget), gib(totalExpertBytes - budget)));
+        } else {
+            plan.report.append(QStringLiteral("Experts: %1% in VRAM, up to %2 in RAM, at least %3 SSD-backed (%4 MiB GPU cache)")
+                                   .arg(python_format::fixed(vramShare, 0), gib(budget), gib(hostExperts - budget))
+                                   .arg(plan.directCacheMib));
+        }
     } else {
         plan.report.append(QStringLiteral("Experts: %1% in VRAM, %2 layer(s) / %3 in RAM")
                                .arg(python_format::fixed(vramShare, 0)).arg(plan.cpuExpertLayers.size()).arg(gib(plan.ramTierBytes)));

@@ -14,6 +14,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("label")
 parser.add_argument("--port", type=int, default=1234)
 parser.add_argument("--regrade", action="store_true")
+parser.add_argument("--count", type=int, help="cases per js, crux and math group (default 30, 20, 20)")
 parser.add_argument("--groups", nargs="+", default=["js", "crux", "math", "tools", "32k", "128k"])
 args = parser.parse_args()
 folder = Path(__file__).resolve().parents[1] / "logs" / "nemo-eval"
@@ -47,7 +48,7 @@ def dataset(group):
 def cases(group):
     if group in ("js", "crux", "math"):
         rows = dataset(group)
-        for i in random.Random(seed).sample(range(len(rows)), 30 if group == "js" else 20):
+        for i in random.Random(seed).sample(range(len(rows)), min(len(rows), args.count or (30 if group == "js" else 20))):
             row = rows[i]
             if group == "js":
                 yield row["name"], ("Implement this JavaScript function. Return the complete function only, "

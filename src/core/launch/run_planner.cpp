@@ -1,5 +1,6 @@
 #include "launch/run_planner.h"
 
+#include "common/constants.h"
 #include "gguf/draft_finder.h"
 #include "gguf/layout_reader.h"
 #include "gguf/mmproj_finder.h"
@@ -10,6 +11,7 @@
 #include "plan/tuning_tables.h"
 
 #include <algorithm>
+#include <limits>
 
 namespace {
 
@@ -185,17 +187,26 @@ public:
         if (!plan.ok()) {
             return fail(plan.error());
         }
-        if (request.ramBudgetMib && plan.value().useMmap && !plan.value().cpuExpertLayers.isEmpty()) {
-            if (!m_environment.flags.contains(QStringLiteral("--moe-cache-mib")) ||
-                !m_environment.flags.contains(QStringLiteral("--load-mode")) ||
-                !m_environment.flags.contains(QStringLiteral("STRATA_MOE_RAM_MIB")) || request.perExpert) {
+        const bool isOverflowing = plan.value().useMmap && !plan.value().cpuExpertLayers.isEmpty();
+        const bool canBudget = m_environment.flags.contains(QStringLiteral("--moe-cache-mib")) &&
+                               m_environment.flags.contains(QStringLiteral("--load-mode")) &&
+                               m_environment.flags.contains(QStringLiteral("STRATA_MOE_RAM_MIB")) && !request.perExpert;
+        const bool hasLoadOverride =
+            std::any_of(m_settings.extraArgs.cbegin(), m_settings.extraArgs.cend(), [](const QString &arg) {
+                return arg == QLatin1String("-lm") || arg.startsWith(QLatin1String("--load-mode")) ||
+                       arg.startsWith(QLatin1String("--moe-cache"));
+            });
+        if (!request.ramBudgetMib && isOverflowing && canBudget && !hasLoadOverride && m_environment.hardware.freeRamBytes) {
+            // Auto: paging the overflow through mmap exhausts RAM and thrashes (Flash IQ3_XXS read
+            // prompts at 13 tok/s against 60). Fill free RAM and stream the rest with direct I/O.
+            request.ramBudgetMib = std::numeric_limits<qint64>::max() / constants::MIB;
+        }
+        if (request.ramBudgetMib && isOverflowing) {
+            if (!canBudget) {
                 return fail(QStringLiteral("Manual RAM overflow needs a RAM-budget capable llama-server and whole-layer placement. Use Auto or increase RAM allocation."));
             }
-            for (const QString &arg : m_settings.extraArgs) {
-                if (arg == QLatin1String("-lm") || arg.startsWith(QLatin1String("--load-mode")) ||
-                    arg.startsWith(QLatin1String("--moe-cache"))) {
-                    return fail(QStringLiteral("Remove load-mode and MoE cache overrides to stream beyond the RAM allocation."));
-                }
+            if (hasLoadOverride) {
+                return fail(QStringLiteral("Remove load-mode and MoE cache overrides to stream beyond the RAM allocation."));
             }
             request.directCacheMib = 2048;
             // The server divides the cache by tensor split. Leave extra room for staging buffers.
