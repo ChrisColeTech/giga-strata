@@ -112,6 +112,28 @@ source, so the prompt and answer lengths differ from the RAM run.
 
 ## AtomicChat Q3_K_M comparison
 
+### Q3 versus IQ3
+
+**Q3 in these benchmarks means Q3_K_M. We did not test IQ3.** Both are
+called 3-bit, but they encode weights differently. Q3_K_M is a mixed
+K-quant preset that uses higher precision for selected tensors. IQ3 variants
+such as IQ3_S and IQ3_XXS encode groups of weights with a codebook.
+
+For a 256-weight block, including scales and other encoding overhead:
+
+| Tensor format | Bytes per block | Bits per weight |
+|---|---:|---:|
+| Q3_K | 110 | 3.44 |
+| IQ3_S | 110 | 3.44 |
+| IQ3_XXS | 98 | 3.06 |
+
+These are [tensor block sizes](https://github.com/ChrisColeTech/llama.cpp/blob/bdd09c18f0417bdf794e3da17c7fe280d8cbb9e3/ggml/src/ggml-common.h#L340-L452),
+not whole-model averages. Equal block sizes do not imply equal file sizes,
+speed or accuracy. The results below cannot tell us whether IQ3 would save
+VRAM or preserve answer quality on NemoChonk.
+
+### Tested Q3_K_M profile
+
 Tested `AtomicChat/NemoChonk-Nano-95B-A7B-Preview-GGUF` revision
 `33135485d074dfb14ae97e65f0c42b35b320fa89`, file
 `NemoChonk-Nano-95B-A7B-Preview-Q3_K_M/NemoChonk-Nano-95B-A7B-Preview-Q3_K_M.gguf`.
